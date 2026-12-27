@@ -52,6 +52,8 @@ Requires:       plasma-workspace
 # your calendars' events in the calendar (KDE's calendar store); pairing Bluetooth devices
 Recommends:     kdepim-addons
 Recommends:     bluedevil
+# phones on the bar (KDE Connect), if you use it
+Suggests:       kdeconnectd
 # uses Qt private API (the Wayland surface), so it must match the Qt it was built against
 Requires:       qt6-qtbase%{?_isa} = %{_qt6_version}
 

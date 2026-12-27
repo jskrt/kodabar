@@ -32,6 +32,8 @@ glass, and kodabar follows searchdock's glass setting so the bar and the dock al
   app's menu, as one of kodabar's own.
 - **Disks & Devices**: USB drives and SD cards: open them, or remove them safely. Appears while one
   is plugged in.
+- **KDE Connect**: your phone in reach, with its battery; ring it, send it files or the clipboard,
+  browse its files. Appears while a paired phone is connected (needs KDE Connect).
 - **Clipboard**: what you've copied lately, with search and stars.
 - **Weather**: now, hourly, and for 7 or 10 days (from [Open-Meteo](https://open-meteo.com/)).
 - **Bluetooth**: on/off and your paired devices, with their battery.

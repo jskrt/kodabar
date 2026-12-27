@@ -317,7 +317,7 @@ Window {
     property string openKey: ""             // which bar button owns the open menu
     property int highlightedTop: -1
     readonly property bool menuOpen: levels.length > 0 || dropdownKeys.indexOf(openKey) >= 0
-    readonly property var dropdownKeys: ["clock", "volume", "bluetooth", "wifi", "battery", "brightness", "weather", "clipboard", "notifications", "devices"]   // the bar's own dropdowns (not item menus)
+    readonly property var dropdownKeys: ["clock", "volume", "bluetooth", "wifi", "battery", "brightness", "weather", "clipboard", "notifications", "devices", "kdeconnect"]   // the bar's own dropdowns (not item menus)
 
     // ---- the menus from the keyboard (Ctrl+F2) ------------------------------------------------
     // Left/Right: the bar's menus; Up/Down: entries; Right/Left: into / out of submenus;
@@ -503,6 +503,7 @@ Window {
             else if (n === "reveal") { win.revealed = true; Qt.callLater(win.updateRegions); revealTest.restart() }   // as if the top edge was touched (for a few seconds)
             else if (n === "tray" && trayRepeater.count > 0) trayRepeater.itemAt(0).secondary(Qt.RightButton)   // the first tray icon's menu
             else if (n === "notifications") win.toggleDropdown("notifications", bellButton, notificationsDropdown)
+            else if (n === "kdeconnect" && phonesButton.visible) win.toggleDropdown("kdeconnect", phonesButton, phonesDropdown)
             else if (n === "devices") win.toggleDropdown("devices", devicesButton, devicesDropdown)
             else if (n === "clipboard") win.toggleDropdown("clipboard", clipboardButton, clipboardDropdown)
             else if (n === "weather") win.toggleDropdown("weather", weatherButton, weatherDropdown)
@@ -603,7 +604,7 @@ Window {
         // the dropdown's blur follows it as it slides (only the part below the bar)
         if (osd.visible && osd.y + osd.height > 1)
             shapes.push({ x: osd.x, y: win.barH + osd.y, width: osd.width, height: osd.height, radius: 11, clipTop: win.barH })
-        for (const d of [calendarDropdown, volumeDropdown, bluetoothDropdown, wifiDropdown, batteryDropdown, brightnessDropdown, weatherDropdown, clipboardDropdown, notificationsDropdown, devicesDropdown]) {
+        for (const d of [calendarDropdown, volumeDropdown, bluetoothDropdown, wifiDropdown, batteryDropdown, brightnessDropdown, weatherDropdown, clipboardDropdown, notificationsDropdown, devicesDropdown, phonesDropdown]) {
             const sh = d.shape(win.barH)
             if (sh) shapes.push(sh)
         }
@@ -751,6 +752,15 @@ Window {
                     }
                 }
                 BarButton {
+                    id: phonesButton
+                    visible: win.item("kdeconnect") && phonesLoader.item !== null && phonesLoader.item.count > 0
+                    icons: ["smartphone-symbolic"]
+                    open: win.openKey === "kdeconnect"
+                    menuActive: win.menuOpen
+                    onActivated: win.toggleDropdown("kdeconnect", phonesButton, phonesDropdown)
+                    onSwitchTo: win.openDropdown("kdeconnect", phonesButton, phonesDropdown)
+                }
+                BarButton {
                     id: devicesButton
                     visible: win.item("devices") && Devices.devices.length > 0
                     icons: ["drive-removable-media-symbolic"]
@@ -888,6 +898,29 @@ Window {
                 history: notificationHistory
                 settings: notificationSettings
                 onSettingsRequested: { win.closeMenus(); Bar.run("systemsettings", ["kcm_notifications"]) }
+            }
+        }
+
+        // KDE Connect (only if it's installed: the file is loaded, not compiled in as a type)
+        Dropdown {
+            id: phonesDropdown
+            y: win.barH
+            pad: 12
+            open: win.openKey === "kdeconnect"
+            onGeometryChanged: Qt.callLater(win.updateRegions)
+            Loader {
+                id: phonesLoader
+                active: win.item("kdeconnect")
+                source: "qrc:/qt/qml/KodaBar/KdeConnect.qml"
+                Connections {
+                    target: phonesLoader.item
+                    function onDone() { win.closeMenus() }
+                    function onSettingsRequested() {
+                        win.closeMenus()
+                        const app = Bar.findProgram(["kdeconnect-settings"])
+                        if (app) Bar.run(app); else Bar.run("systemsettings", ["kcm_kdeconnect"])
+                    }
+                }
             }
         }
 

@@ -28,6 +28,7 @@ Kirigami.ApplicationWindow {
     // the bar's own items: [key, name, icon]
     readonly property var items: [
         ["devices", "Disks & Devices", "drive-removable-media-symbolic"],
+        ["kdeconnect", "KDE Connect (phones)", "smartphone-symbolic"],
         ["clipboard", "Clipboard", "klipper-symbolic"],
         ["weather", "Weather", "weather-few-clouds-symbolic"],
         ["bluetooth", "Bluetooth", "network-bluetooth-symbolic"],
