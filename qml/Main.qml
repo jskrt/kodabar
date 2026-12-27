@@ -291,13 +291,16 @@ Window {
     readonly property bool menuOpen: levels.length > 0 || dropdownKeys.indexOf(openKey) >= 0
     readonly property var dropdownKeys: ["clock", "volume", "bluetooth", "wifi", "battery", "brightness", "weather", "clipboard", "notifications"]   // the bar's own dropdowns (not item menus)
 
-    function openMenu(key, button, items, dbusId, showIcons) {
+    // where the open menus' entries come from: the app's menus (AppMenu) or a tray icon's (TrayMenu)
+    property var menuSource: AppMenu
+    function openMenu(key, button, items, dbusId, showIcons, source) {
         closeMenus()
         if (!items || !items.length) return
         const p = button.mapToItem(null, 0, 0)
         openKey = key
+        menuSource = source || AppMenu
         levels = [{ items: items, x: p.x, y: barH, dbusId: dbusId, showIcons: !!showIcons, highlighted: -1 }]
-        if (dbusId >= 0) AppMenu.opened(dbusId)
+        if (dbusId >= 0) menuSource.opened(dbusId)
     }
     // a dropdown of ours (the calendar, …): under its button, right-aligned with it, on screen
     function openDropdown(key, button, dropdown) {
@@ -316,7 +319,7 @@ Window {
         openMenu(key, button, itemsFn(), dbusId, showIcons)
     }
     function closeMenus() {
-        for (const l of levels) if (l.dbusId >= 0) AppMenu.closed(l.dbusId)
+        for (const l of levels) if (l.dbusId >= 0) menuSource.closed(l.dbusId)
         levels = []
         openKey = ""
         Qt.callLater(updateRegions)
@@ -330,13 +333,13 @@ Window {
         if (l.highlighted === index && levels.length > level + 1) return          // its submenu is already open
         if (!item.submenu && l.highlighted === -1 && levels.length === level + 1) return   // nothing to change
         let next = levels.slice(0, level + 1)
-        for (const deeper of levels.slice(level + 1)) if (deeper.dbusId >= 0) AppMenu.closed(deeper.dbusId)
+        for (const deeper of levels.slice(level + 1)) if (deeper.dbusId >= 0) menuSource.closed(deeper.dbusId)
         next[level] = Object.assign({}, l, { highlighted: item.submenu ? index : -1 })
         if (item.submenu && item.enabled !== false) {
             let children = []
             let dbusId = -1
             if (item.children) children = item.children()
-            else if (item.id !== undefined) { dbusId = item.id; children = AppMenu.children(item.id); AppMenu.opened(item.id) }
+            else if (item.id !== undefined) { dbusId = item.id; children = menuSource.children(item.id); menuSource.opened(item.id) }
             if (children.length) {
                 next.push({ items: children, x: menuItem.x + menuItem.width - 4, y: menuItem.y + entryY - 5,
                             dbusId: dbusId, showIcons: !!item.childIcons, highlighted: -1 })
@@ -346,20 +349,24 @@ Window {
     }
     function trigger(level, index) {
         const item = levels[level].items[index]
+        const source = menuSource
         closeMenus()
         if (item.act) item.act()
-        else if (item.id !== undefined) AppMenu.activate(item.id)
+        else if (item.id !== undefined) source.activate(item.id)
     }
     // the app changed an open menu: show its new entries
     Connections {
-        target: AppMenu
+        target: win.menuSource
         function onMenuChanged(id) {
             const at = win.levels.findIndex(l => l.dbusId === id)
             if (at < 0) return
             const next = win.levels.slice(0, at + 1)
-            next[at] = Object.assign({}, next[at], { items: AppMenu.children(id), highlighted: -1 })
+            next[at] = Object.assign({}, next[at], { items: win.menuSource.children(id), highlighted: -1 })
             win.levels = next
         }
+    }
+    Connections {
+        target: AppMenu
         function onTopLevelChanged() {
             if (win.openKey.startsWith("app:") && !AppMenu.topLevel.some(t => "app:" + t.id === win.openKey)) win.closeMenus()
         }
@@ -375,6 +382,7 @@ Window {
             else if (n === "volume") win.toggleDropdown("volume", volumeButton, volumeDropdown)
             else if (n.startsWith("volume:")) { if (win.openKey !== "volume") win.openDropdown("volume", volumeButton, volumeDropdown); volumePanel.tab = n.slice(7) }   // volume:output, volume:input
             else if (n === "settings") win.openSettings()
+            else if (n === "tray" && trayRepeater.count > 0) trayRepeater.itemAt(0).secondary(Qt.RightButton)   // the first tray icon's menu
             else if (n === "notifications") win.toggleDropdown("notifications", bellButton, notificationsDropdown)
             else if (n === "clipboard") win.toggleDropdown("clipboard", clipboardButton, clipboardDropdown)
             else if (n === "weather") win.toggleDropdown("weather", weatherButton, weatherDropdown)
@@ -569,6 +577,36 @@ Window {
                 height: parent.height
                 spacing: 2
 
+                // apps' tray icons (only those that ask to be shown, and that you haven't turned off)
+                Repeater {
+                    id: trayRepeater
+                    model: Tray.items.filter(i => i.status !== "Passive" && win.setting("Tray/show_" + i.id, true))
+                    BarButton {
+                        id: trayButton
+                        required property var modelData
+                        iconSource: modelData.icon
+                        iconMask: String(modelData.icon).endsWith("-symbolic")
+                        open: win.openKey === "tray:" + modelData.key
+                        menuActive: win.menuOpen
+                        readonly property point here: mapToItem(null, width / 2, height)
+                        function openTrayMenu() {
+                            TrayMenu.setTarget(modelData.service, modelData.menu)
+                            win.openMenu("tray:" + modelData.key, trayButton, TrayMenu.children(0), 0, true, TrayMenu)
+                        }
+                        onActivated: {
+                            if (modelData.itemIsMenu && modelData.menu) { openTrayMenu(); return }
+                            win.closeMenus()
+                            Tray.activate(modelData.key, Math.round(here.x), Math.round(here.y))
+                        }
+                        onSecondary: b => {
+                            if (b === Qt.MiddleButton) Tray.secondaryActivate(modelData.key, Math.round(here.x), Math.round(here.y))
+                            else if (modelData.menu) { if (win.openKey === "tray:" + modelData.key) win.closeMenus(); else openTrayMenu() }
+                            else Tray.contextMenu(modelData.key, Math.round(here.x), Math.round(here.y))
+                        }
+                        onWheel: (delta, vertical) => Tray.scroll(modelData.key, delta, vertical)
+                        onSwitchTo: if (modelData.menu) openTrayMenu()
+                    }
+                }
                 BarButton {
                     id: clipboardButton
                     visible: win.item("clipboard")

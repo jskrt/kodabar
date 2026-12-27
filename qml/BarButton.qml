@@ -18,7 +18,9 @@ Item {
     property bool menuActive: false    // some menu is showing (hovering then switches menus)
     readonly property bool hovered: mouse.containsMouse
 
-    signal activated()                 // open / close my menu
+    signal activated()                 // open / close my menu (left click)
+    signal secondary(int button)       // a right or middle click
+    signal wheel(int delta, bool vertical)
     signal switchTo()                  // a menu is open elsewhere and the pointer came here
 
     implicitWidth: row.implicitWidth + 2 * Kirigami.Units.mediumSpacing + 2
@@ -93,7 +95,9 @@ Item {
         id: mouse
         anchors.fill: parent
         hoverEnabled: true
-        onPressed: button.activated()
+        acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+        onPressed: m => { if (m.button === Qt.LeftButton) button.activated(); else button.secondary(m.button) }
+        onWheel: w => button.wheel(w.angleDelta.y || w.angleDelta.x, w.angleDelta.y !== 0)
         onContainsMouseChanged: if (containsMouse && button.menuActive && !button.open) button.switchTo()
     }
 }

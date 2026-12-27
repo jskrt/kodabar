@@ -13,6 +13,7 @@
 #include "bluetooth.h"
 #include "brightness.h"
 #include "nightlight.h"
+#include "tray.h"
 #include "widgets.h"
 
 #include <QCommandLineParser>
@@ -92,6 +93,8 @@ int main(int argc, char *argv[])
     Bluetooth bluetooth;
     Battery battery;
     NightLight nightLight;
+    Tray tray;
+    AppMenu trayMenu;   // the menus of tray icons (DBusMenu, like the app menus)
     bus.registerObject(QStringLiteral("/KodaBar"), &bar, QDBusConnection::ExportScriptableSlots);
     bus.registerService(kService);
 
@@ -104,6 +107,9 @@ int main(int argc, char *argv[])
     engine->rootContext()->setContextProperty(QStringLiteral("Bluetooth"), &bluetooth);
     engine->rootContext()->setContextProperty(QStringLiteral("Battery"), &battery);
     engine->rootContext()->setContextProperty(QStringLiteral("NightLight"), &nightLight);
+    engine->rootContext()->setContextProperty(QStringLiteral("Tray"), &tray);
+    engine->rootContext()->setContextProperty(QStringLiteral("TrayMenu"), &trayMenu);
+    engine->addImageProvider(QStringLiteral("tray"), new TrayImageProvider(&tray));
     engine->rootContext()->setContextProperty(QStringLiteral("Widgets"), &widgets);
     QQmlComponent component(engine.get(), QUrl(QStringLiteral("qrc:/qt/qml/KodaBar/Main.qml")));
     auto *window = qobject_cast<QQuickWindow *>(component.create());

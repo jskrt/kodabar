@@ -117,6 +117,23 @@ Kirigami.ApplicationWindow {
             }
         }
 
+        // ---- apps' tray icons ----
+        FormCard.FormHeader { title: "App Icons"; visible: Tray.items.length > 0 }
+        FormCard.FormCard {
+            visible: Tray.items.length > 0
+            Repeater {
+                model: Tray.items
+                FormCard.FormSwitchDelegate {
+                    required property var modelData
+                    text: modelData.title
+                    description: modelData.status === "Passive" ? "Shown when it has something to show" : ""
+                    icon.source: modelData.icon
+                    checked: settingsWin.setting("Tray/show_" + modelData.id, true)
+                    onToggled: Bar.setSetting("Tray/show_" + modelData.id, checked)
+                }
+            }
+        }
+
         // ---- general ----
         FormCard.FormHeader { title: "General" }
         FormCard.FormCard {
