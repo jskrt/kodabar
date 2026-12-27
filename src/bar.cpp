@@ -1,0 +1,361 @@
+// SPDX-FileCopyrightText: 2026 Jaskeerat Sethi
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "bar.h"
+
+#include <KConfigGroup>
+#include <KGlobalAccel>
+#include <KSharedConfig>
+#include <KUser>
+#include <KWindowEffects>
+#include <LayerShellQt/Window>
+
+#include <QAction>
+#include <QCoreApplication>
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDBusPendingCall>
+#include <QDBusReply>
+#include <QDBusVariant>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QFileSystemWatcher>
+#include <QStandardPaths>
+#include <QGuiApplication>
+#include <QPalette>
+#include <QProcess>
+#include <QQuickWindow>
+#include <QRegion>
+#include <QScreen>
+#include <QUrl>
+#include <cmath>
+#include <functional>
+#include <qpa/qplatformnativeinterface.h>
+#include <wayland-client.h>
+
+namespace
+{
+// A rounded rectangle as a region, built from 1px rows near the corners (regions are made of
+// rectangles); used for both the blur and the clickable area.
+QRegion roundedRegion(const QRect &r, int radius)
+{
+    if (r.isEmpty()) {
+        return {};
+    }
+    radius = qMin(radius, qMin(r.width(), r.height()) / 2);
+    QRegion region(r.adjusted(0, radius, 0, -radius));
+    for (int i = 0; i < radius; ++i) {
+        const double dy = radius - i - 0.5;
+        const int inset = radius - int(std::round(std::sqrt(double(radius) * radius - dy * dy)));
+        region += QRect(r.left() + inset, r.top() + i, r.width() - 2 * inset, 1);
+        region += QRect(r.left() + inset, r.bottom() - i, r.width() - 2 * inset, 1);
+    }
+    return region;
+}
+
+// Which parts of the window take clicks (Wayland input region); the rest clicks through.
+// (QWindow::setMask can't be used: on Wayland it also stops the window from being drawn there.)
+void setInputRegion(QWindow *window, const QRegion &region)
+{
+    auto *native = QGuiApplication::platformNativeInterface();
+    auto *surface = static_cast<wl_surface *>(native->nativeResourceForWindow("surface", window));
+    auto *compositor = static_cast<wl_compositor *>(native->nativeResourceForIntegration("compositor"));
+    if (!surface || !compositor) {
+        return;
+    }
+    wl_region *wlRegion = wl_compositor_create_region(compositor);
+    for (const QRect &r : region) {
+        wl_region_add(wlRegion, r.x(), r.y(), r.width(), r.height());
+    }
+    wl_surface_set_input_region(surface, wlRegion);
+    wl_region_destroy(wlRegion);
+    window->requestUpdate();   // the region applies with the next frame
+}
+}
+
+Bar::Bar(QObject *parent)
+    : QObject(parent)
+{
+    // Alt+F1 opens the system menu (as it did on Plasma's panel; changeable in System Settings → Shortcuts)
+    auto *menuAction = new QAction(QStringLiteral("Open the system menu"), this);
+    menuAction->setObjectName(QStringLiteral("system-menu"));
+    connect(menuAction, &QAction::triggered, this, &Bar::OpenSystemMenu);
+    KGlobalAccel::self()->setDefaultShortcut(menuAction, {QKeySequence(Qt::ALT | Qt::Key_F1)});
+    KGlobalAccel::self()->setShortcut(menuAction, {QKeySequence(Qt::ALT | Qt::Key_F1)});
+
+    // follow the dock's glass setting live
+    readGlassOpacity();
+    const QString path = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/searchdockrc");
+    auto *watcher = new QFileSystemWatcher(this);
+    if (QFile::exists(path)) {
+        watcher->addPath(path);
+    }
+    watcher->addPath(QFileInfo(path).absolutePath());   // (also notices the file being created or replaced)
+    auto reload = [this, watcher, path] {
+        if (QFile::exists(path) && !watcher->files().contains(path)) {
+            watcher->addPath(path);
+        }
+        readGlassOpacity();
+    };
+    connect(watcher, &QFileSystemWatcher::fileChanged, this, reload);
+    connect(watcher, &QFileSystemWatcher::directoryChanged, this, reload);
+}
+
+QColor Bar::glassBase() const
+{
+    return QGuiApplication::palette().color(QPalette::Active, QPalette::Window);
+}
+
+void Bar::readGlassOpacity()
+{
+    KSharedConfig::Ptr config = KSharedConfig::openConfig(QStringLiteral("searchdockrc"), KConfig::SimpleConfig);
+    config->reparseConfiguration();
+    const qreal opacity = qBound(0.3, KConfigGroup(config, QStringLiteral("General")).readEntry("GlassOpacity", 0.7), 1.0);
+    if (!qFuzzyCompare(opacity, m_glassOpacity)) {
+        m_glassOpacity = opacity;
+        Q_EMIT glassOpacityChanged();
+    }
+}
+
+void Bar::setupWindow(QQuickWindow *window)
+{
+    QScreen *screen = QGuiApplication::primaryScreen();
+    window->setScreen(screen);
+    // The surface covers the screen (menus open inside it); only the bar's strip is reserved,
+    // and only the glass takes clicks.
+    window->resize(screen->size());
+
+    auto *layer = LayerShellQt::Window::get(window);
+    // "dock": KWin then treats it as a panel (no rounded corners or other window effects on it)
+    layer->setScope(QStringLiteral("dock"));
+    layer->setLayer(LayerShellQt::Window::LayerTop);
+    layer->setAnchors(LayerShellQt::Window::Anchors(LayerShellQt::Window::AnchorTop | LayerShellQt::Window::AnchorLeft
+                                                    | LayerShellQt::Window::AnchorRight));
+    layer->setExclusiveZone(height());
+    layer->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityNone);
+    window->setColor(Qt::transparent);
+}
+
+QString Bar::userName() const
+{
+    const KUser user;
+    const QString full = user.property(KUser::FullName).toString();
+    return full.isEmpty() ? user.loginName() : full;
+}
+
+QString Bar::loginName() const
+{
+    return KUser().loginName();
+}
+
+QString Bar::userFace() const
+{
+    const QString path = KUser().faceIconPath();
+    return path.isEmpty() || !QFile::exists(path) ? QString() : QUrl::fromLocalFile(path).toString();
+}
+
+QString Bar::version() const
+{
+    return QCoreApplication::applicationVersion();
+}
+
+void Bar::setRegions(QQuickWindow *window, const QVariantList &shapes, const QVariantList &clickRects)
+{
+    if (!window) {
+        return;
+    }
+    QRegion glass;
+    QRegion clickableGlass;
+    for (const QVariant &v : shapes) {
+        const QVariantMap s = v.toMap();
+        const QRect r = QRectF(s.value(QStringLiteral("x")).toReal(), s.value(QStringLiteral("y")).toReal(), s.value(QStringLiteral("width")).toReal(),
+                               s.value(QStringLiteral("height")).toReal())
+                            .toAlignedRect();
+        QRegion shape = roundedRegion(r, qRound(s.value(QStringLiteral("radius")).toReal()));
+        if (s.contains(QStringLiteral("clipTop"))) {   // only the part below this line (a shape sliding out of the bar)
+            const int top = qRound(s.value(QStringLiteral("clipTop")).toReal());
+            shape &= QRect(r.left(), top, r.width(), qMax(0, r.bottom() + 1 - top));
+        }
+        glass += shape;
+        if (!s.value(QStringLiteral("noInput")).toBool()) {
+            clickableGlass += shape;
+        }
+    }
+    KWindowEffects::enableBlurBehind(window, !glass.isEmpty(), glass);
+    QRegion clickable = clickableGlass;
+    for (const QVariant &v : clickRects) {
+        const QRect r = v.toRectF().toAlignedRect();
+        if (!r.isEmpty()) {
+            clickable += r;
+        }
+    }
+    setInputRegion(window, clickable);
+}
+
+void Bar::setKeyboard(QQuickWindow *window, bool on)
+{
+    if (!window) {
+        return;
+    }
+    LayerShellQt::Window::get(window)->setKeyboardInteractivity(on ? LayerShellQt::Window::KeyboardInteractivityOnDemand
+                                                                   : LayerShellQt::Window::KeyboardInteractivityNone);
+    if (on) {
+        window->requestActivate();
+    }
+}
+
+QVariantMap Bar::weatherStation() const
+{
+    KConfigGroup weather(KSharedConfig::openConfig(QStringLiteral("kodabarrc")), QStringLiteral("Weather"));
+    if (!weather.hasKey("placeInfo")) {
+        // first run: the station Plasma's weather widget uses (in the tray kodabar hosts, or on a Plasma panel)
+        for (const QString &file : {QStringLiteral("kodabar-appletsrc"), QStringLiteral("plasma-org.kde.plasma.desktop-appletsrc")}) {
+            KSharedConfig::Ptr config = KSharedConfig::openConfig(file, KConfig::SimpleConfig);
+            std::function<bool(const KConfigGroup &)> find = [&](const KConfigGroup &group) {
+                if (group.readEntry("plugin") == QLatin1String("org.kde.plasma.weather")) {
+                    const KConfigGroup station = group.group(QStringLiteral("Configuration")).group(QStringLiteral("WeatherStation"));
+                    if (station.hasKey("placeInfo")) {
+                        station.copyTo(&weather);
+                        weather.syncNow();
+                        return true;
+                    }
+                }
+                for (const QString &child : group.groupList()) {
+                    if (find(group.group(child))) {
+                        return true;
+                    }
+                }
+                return false;
+            };
+            if (find(KConfigGroup(config, QStringLiteral("Containments")))) {
+                break;
+            }
+        }
+    }
+    const QString provider = weather.readEntry("provider");
+    const QString placeInfo = weather.readEntry("placeInfo");
+    if (provider.isEmpty() || placeInfo.isEmpty()) {
+        return {};
+    }
+    return {{QStringLiteral("source"), provider + QStringLiteral("|weather|") + placeInfo},
+            {QStringLiteral("place"), weather.readEntry("placeDisplayName", placeInfo.section(QLatin1Char('|'), 0, 0))}};
+}
+
+QVariant Bar::setting(const QString &key, const QVariant &fallback) const
+{
+    const KConfigGroup group(KSharedConfig::openConfig(QStringLiteral("kodabarrc")), key.section(QLatin1Char('/'), 0, 0));
+    const QString name = key.section(QLatin1Char('/'), 1);
+    if (!group.hasKey(name)) {
+        return fallback;
+    }
+    // stored as text: give back the fallback's type
+    if (fallback.typeId() == QMetaType::Bool) {
+        return group.readEntry(name, fallback.toBool());
+    }
+    if (fallback.typeId() == QMetaType::Int) {
+        return group.readEntry(name, fallback.toInt());
+    }
+    return group.readEntry(name, fallback.toString());
+}
+
+void Bar::setSetting(const QString &key, const QVariant &value)
+{
+    KConfigGroup group(KSharedConfig::openConfig(QStringLiteral("kodabarrc")), key.section(QLatin1Char('/'), 0, 0));
+    group.writeEntry(key.section(QLatin1Char('/'), 1), value);
+    group.syncNow();
+    ++m_revision;
+    Q_EMIT settingsChanged();
+}
+
+namespace
+{
+QString autostartPath()
+{
+    return QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + QStringLiteral("/autostart/io.github.jskrt.kodabar.desktop");
+}
+}
+
+bool Bar::startAtLogin() const
+{
+    return QFile::exists(autostartPath());
+}
+
+void Bar::setStartAtLogin(bool on)
+{
+    if (on == startAtLogin()) {
+        return;
+    }
+    if (on) {
+        QDir().mkpath(QFileInfo(autostartPath()).absolutePath());
+        QFile f(autostartPath());
+        if (f.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+            f.write(QStringLiteral("[Desktop Entry]\nType=Application\nName=kodabar\nComment=Top bar\nExec=%1\nIcon=start-here-kde\n"
+                                   "X-KDE-Wayland-Interfaces=org_kde_plasma_window_management,org_kde_plasma_shell\n")
+                        .arg(QCoreApplication::applicationFilePath())
+                        .toUtf8());
+        }
+    } else {
+        QFile::remove(autostartPath());
+    }
+    ++m_revision;
+    Q_EMIT settingsChanged();
+}
+
+QVariantList Bar::trayApps() const
+{
+    auto bus = QDBusConnection::sessionBus();
+    const QDBusReply<QDBusVariant> reply = bus.call(
+        [] {
+            auto m = QDBusMessage::createMethodCall(QStringLiteral("org.kde.StatusNotifierWatcher"), QStringLiteral("/StatusNotifierWatcher"),
+                                                    QStringLiteral("org.freedesktop.DBus.Properties"), QStringLiteral("Get"));
+            m << QStringLiteral("org.kde.StatusNotifierWatcher") << QStringLiteral("RegisteredStatusNotifierItems");
+            return m;
+        }(),
+        QDBus::Block, 500);
+    QVariantList apps;
+    if (!reply.isValid()) {
+        return apps;
+    }
+    for (const QString &item : reply.value().variant().toStringList()) {
+        // "service/path" (or just "service", at the default path)
+        const int slash = item.indexOf(QLatin1Char('/'));
+        const QString service = slash < 0 ? item : item.left(slash);
+        const QString path = slash < 0 ? QStringLiteral("/StatusNotifierItem") : item.mid(slash);
+        auto m = QDBusMessage::createMethodCall(service, path, QStringLiteral("org.freedesktop.DBus.Properties"), QStringLiteral("GetAll"));
+        m << QStringLiteral("org.kde.StatusNotifierItem");
+        const QDBusReply<QVariantMap> props = bus.call(m, QDBus::Block, 300);
+        if (!props.isValid()) {
+            continue;
+        }
+        const QVariantMap p = props.value();
+        const QString id = p.value(QStringLiteral("Id")).toString();
+        if (id.isEmpty()) {
+            continue;
+        }
+        const QString title = p.value(QStringLiteral("Title")).toString();
+        apps << QVariantMap{{QStringLiteral("id"), id},
+                            {QStringLiteral("title"), title.isEmpty() ? id : title},
+                            {QStringLiteral("icon"), p.value(QStringLiteral("IconName")).toString()}};
+    }
+    return apps;
+}
+
+QString Bar::findProgram(const QStringList &programs) const
+{
+    for (const QString &p : programs) {
+        if (!QStandardPaths::findExecutable(p).isEmpty()) {
+            return p;
+        }
+    }
+    return {};
+}
+
+void Bar::run(const QString &program, const QStringList &args) const
+{
+    QProcess::startDetached(program, args);
+}
+
+void Bar::call(const QString &service, const QString &path, const QString &interface, const QString &method) const
+{
+    QDBusConnection::sessionBus().asyncCall(QDBusMessage::createMethodCall(service, path, interface, method));
+}

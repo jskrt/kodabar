@@ -1,0 +1,90 @@
+// SPDX-FileCopyrightText: 2026 Jaskeerat Sethi
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The bridge between the QML bar and the desktop: the layer-shell surface along the top edge
+// (it reserves the bar's height, so maximized windows stop below it), blur and click-through
+// regions for exactly the visible glass, the user's name and picture, and starting programs.
+#pragma once
+
+#include <QColor>
+#include <QObject>
+#include <QStringList>
+#include <QVariantList>
+
+class QQuickWindow;
+class QFileSystemWatcher;
+
+class Bar : public QObject
+{
+    Q_OBJECT
+    Q_CLASSINFO("D-Bus Interface", "io.github.jskrt.kodabar")
+    Q_PROPERTY(int height READ height CONSTANT)                 // the bar's own height (the window is taller, for menus)
+    Q_PROPERTY(QString userName READ userName CONSTANT)          // full name, or the login name
+    Q_PROPERTY(QString loginName READ loginName CONSTANT)
+    Q_PROPERTY(QString userFace READ userFace CONSTANT)          // file URL of the user's picture, or ""
+    Q_PROPERTY(QString version READ version CONSTANT)
+    // How see-through the glass is: the dock's setting (searchdock's GlassOpacity), so the bar,
+    // its menus and the dock always look like one piece of glass
+    Q_PROPERTY(qreal glassOpacity READ glassOpacity NOTIFY glassOpacityChanged)
+    // The glass's color: the color scheme's window background, as the dock uses (the QML here
+    // runs in Plasma's engine, where Kirigami's colors come from the Plasma theme instead)
+    Q_PROPERTY(QColor glassBase READ glassBase NOTIFY glassOpacityChanged)
+    // Settings (~/.config/kodabarrc): read with setting(), bound through `revision` (bumps on change)
+    Q_PROPERTY(int revision READ revision NOTIFY settingsChanged)
+    Q_PROPERTY(bool startAtLogin READ startAtLogin WRITE setStartAtLogin NOTIFY settingsChanged)
+
+public:
+    explicit Bar(QObject *parent = nullptr);
+
+    void setupWindow(QQuickWindow *window);
+
+    int height() const { return 30; }
+    QString userName() const;
+    QString loginName() const;
+    QString userFace() const;
+    QString version() const;
+    qreal glassOpacity() const { return m_glassOpacity; }
+    QColor glassBase() const;
+    int revision() const { return m_revision; }
+    bool startAtLogin() const;
+    void setStartAtLogin(bool on);
+
+    // A setting, "Group/key" (e.g. "Items/weather", "Clock/showDate"), or `fallback`
+    Q_INVOKABLE QVariant setting(const QString &key, const QVariant &fallback) const;
+    Q_INVOKABLE void setSetting(const QString &key, const QVariant &value);
+    // Apps with an icon in the tray right now (StatusNotifierItem): [{ id, title, icon }]
+    Q_INVOKABLE QVariantList trayApps() const;
+
+    // Glass: each shape { x, y, width, height, radius, clipTop (optional: only below this y), noInput (optional: blurred only) } is blurred and clickable; `clickRects` are
+    // clickable too. Everything else in the window is see-through and clicks go to what's below.
+    Q_INVOKABLE void setRegions(QQuickWindow *window, const QVariantList &shapes, const QVariantList &clickRects);
+    // Keyboard focus for the bar's window: only while typing (a Wi-Fi password)
+    Q_INVOKABLE void setKeyboard(QQuickWindow *window, bool on);
+    // The weather to show (~/.config/kodabarrc [Weather]; first run: taken from Plasma's weather
+    // widget): { source: "provider|weather|place|id", place: "Seattle, United States, US" }, or {}
+    Q_INVOKABLE QVariantMap weatherStation() const;
+    // The first of these programs that's installed, or ""
+    Q_INVOKABLE QString findProgram(const QStringList &programs) const;
+    // Starts a program, detached
+    Q_INVOKABLE void run(const QString &program, const QStringList &args = {}) const;
+    // Calls a D-Bus method on the session bus (no arguments, answer ignored)
+    Q_INVOKABLE void call(const QString &service, const QString &path, const QString &interface, const QString &method) const;
+
+public Q_SLOTS:
+    // D-Bus (io.github.jskrt.kodabar, /KodaBar): a second launch asks the running bar
+    Q_SCRIPTABLE void OpenSystemMenu() { Q_EMIT menuRequested(QStringLiteral("system")); }
+    // Opens a menu by name: "system", "app" (the app name's menu), "user", "clock", or one of the
+    // app's menus by its label ("File", "Edit", …)
+    Q_SCRIPTABLE void OpenMenu(const QString &name) { Q_EMIT menuRequested(name); }
+    Q_SCRIPTABLE void OpenSettings() { Q_EMIT settingsRequested(); }
+
+Q_SIGNALS:
+    void menuRequested(const QString &name);
+    void glassOpacityChanged();
+    void settingsChanged();
+    void settingsRequested();
+
+private:
+    void readGlassOpacity();
+    qreal m_glassOpacity = 0.7;
+    int m_revision = 0;
+};

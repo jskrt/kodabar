@@ -1,0 +1,115 @@
+// SPDX-FileCopyrightText: 2026 Jaskeerat Sethi
+// SPDX-License-Identifier: GPL-3.0-or-later
+// kodabar's settings window, in the card style of current KDE apps (like searchdock's). Every
+// switch applies at once (~/.config/kodabarrc).
+import QtQuick
+import QtQuick.Controls as QQC2
+import QtQuick.Layouts
+import org.kde.kirigami as Kirigami
+import org.kde.kirigamiaddons.formcard as FormCard
+
+Kirigami.ApplicationWindow {
+    id: settingsWin
+
+    title: "kodabar Settings"
+    width: Kirigami.Units.gridUnit * 30
+    height: Kirigami.Units.gridUnit * 42
+    minimumWidth: Kirigami.Units.gridUnit * 24
+    minimumHeight: Kirigami.Units.gridUnit * 24
+    pageStack.globalToolBar.style: Kirigami.ApplicationHeaderStyle.None
+
+    // the bar's own items: [key, name, icon]
+    readonly property var items: [
+        ["clipboard", "Clipboard", "klipper-symbolic"],
+        ["weather", "Weather", "weather-few-clouds-symbolic"],
+        ["bluetooth", "Bluetooth", "network-bluetooth-symbolic"],
+        ["wifi", "Wi-Fi", "network-wireless-symbolic"],
+        ["brightness", "Brightness & Night Light", "display-brightness-symbolic"],
+        ["volume", "Sound & Media", "audio-volume-high-symbolic"],
+        ["battery", "Battery", "battery-080-symbolic"],
+        ["notifications", "Notifications", "notifications-symbolic"],
+    ]
+    pageStack.initialPage: FormCard.FormCardPage {
+        title: "kodabar"
+
+        // ---- header ----
+        Item { Layout.preferredHeight: Kirigami.Units.gridUnit }
+        ColumnLayout {
+            Layout.alignment: Qt.AlignHCenter
+            spacing: Kirigami.Units.smallSpacing
+            Kirigami.Icon {
+                Layout.alignment: Qt.AlignHCenter
+                source: "preferences-desktop-panel"
+                implicitWidth: Kirigami.Units.iconSizes.huge
+                implicitHeight: implicitWidth
+            }
+            Kirigami.Heading {
+                Layout.alignment: Qt.AlignHCenter
+                text: "kodabar"
+                level: 1
+            }
+            QQC2.Label {
+                Layout.alignment: Qt.AlignHCenter
+                text: "The top bar · version " + Bar.version
+                opacity: 0.7
+            }
+        }
+
+        // ---- the bar's items ----
+        FormCard.FormHeader { title: "On the bar" }
+        FormCard.FormCard {
+            Repeater {
+                model: settingsWin.items
+                FormCard.FormSwitchDelegate {
+                    required property var modelData
+                    text: modelData[1]
+                    icon.name: modelData[2]
+                    checked: settingsWin.setting("Items/" + modelData[0], true)
+                    onToggled: Bar.setSetting("Items/" + modelData[0], checked)
+                }
+            }
+        }
+
+        // ---- clock ----
+        FormCard.FormHeader { title: "Clock" }
+        FormCard.FormCard {
+            FormCard.FormSwitchDelegate {
+                text: "Show the date"
+                checked: settingsWin.setting("Clock/showDate", true)
+                onToggled: Bar.setSetting("Clock/showDate", checked)
+            }
+            FormCard.FormDelegateSeparator {}
+            FormCard.FormSwitchDelegate {
+                text: "24-hour time"
+                checked: settingsWin.setting("Clock/use24h", false)
+                onToggled: Bar.setSetting("Clock/use24h", checked)
+            }
+        }
+
+        // ---- weather ----
+        FormCard.FormHeader { title: "Weather" }
+        FormCard.FormCard {
+            FormCard.FormSwitchDelegate {
+                text: "Show the temperature on the bar"
+                checked: settingsWin.setting("Weather/showTemperature", true)
+                onToggled: Bar.setSetting("Weather/showTemperature", checked)
+            }
+        }
+
+        // ---- general ----
+        FormCard.FormHeader { title: "General" }
+        FormCard.FormCard {
+            FormCard.FormSwitchDelegate {
+                text: "Start at login"
+                checked: Bar.startAtLogin
+                onToggled: Bar.startAtLogin = checked
+            }
+            FormCard.FormDelegateSeparator {}
+            FormCard.FormTextDelegate {
+                text: "Glass"
+                description: "The bar and its menus use searchdock's glass setting, so they always match the dock."
+            }
+        }
+        Item { Layout.preferredHeight: Kirigami.Units.gridUnit }
+    }
+}

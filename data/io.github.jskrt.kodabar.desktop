@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=kodabar
+Comment=A top bar with the system menu, app menus, user menu and clock in one pane of glass
+Exec=kodabar
+Icon=start-here-kde
+Categories=Utility;
+NoDisplay=true
+X-KDE-Wayland-Interfaces=org_kde_plasma_window_management,org_kde_plasma_shell
