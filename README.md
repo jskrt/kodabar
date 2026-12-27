@@ -6,6 +6,19 @@ On the left: your photo, which opens the system menu, then the active app's name
 (File, Edit, …). On the right: compact status items whose dropdowns slide out of the bar and back
 into it, all in the same blurred glass as the menus.
 
+![The bar](docs/bar.png)
+
+<p>
+  <img src="docs/menu.png" width="32%" alt="The system menu, under your photo">
+  <img src="docs/appmenu.png" width="32%" alt="The active app's menus on the bar">
+  <img src="docs/weather.png" width="32%" alt="Weather: now and hourly">
+</p>
+<p>
+  <img src="docs/calendar.png" width="32%" alt="The calendar">
+  <img src="docs/battery.png" width="32%" alt="Battery and power mode">
+  <img src="docs/settings.png" width="32%" alt="Settings">
+</p>
+
 kodabar is a sibling of [searchdock](https://github.com/jskrt/searchdock): the two share their
 glass, and kodabar follows searchdock's glass setting so the bar and the dock always match.
 

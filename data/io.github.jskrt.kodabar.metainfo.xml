@@ -34,6 +34,28 @@
   <url type="homepage">https://github.com/jskrt/kodabar</url>
   <url type="bugtracker">https://github.com/jskrt/kodabar/issues</url>
   <url type="vcs-browser">https://github.com/jskrt/kodabar</url>
+  <screenshots>
+    <screenshot type="default">
+      <caption>The system menu, under your photo</caption>
+      <image>https://raw.githubusercontent.com/jskrt/kodabar/v0.1/docs/menu.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>The active app's menus on the bar</caption>
+      <image>https://raw.githubusercontent.com/jskrt/kodabar/v0.1/docs/appmenu.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Weather, now and for the hours ahead</caption>
+      <image>https://raw.githubusercontent.com/jskrt/kodabar/v0.1/docs/weather.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>The calendar</caption>
+      <image>https://raw.githubusercontent.com/jskrt/kodabar/v0.1/docs/calendar.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Settings</caption>
+      <image>https://raw.githubusercontent.com/jskrt/kodabar/v0.1/docs/settings.png</image>
+    </screenshot>
+  </screenshots>
   <categories>
     <category>Utility</category>
   </categories>

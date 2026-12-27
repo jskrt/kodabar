@@ -12,6 +12,7 @@
 #include <QAction>
 #include <QCoreApplication>
 #include <QDBusConnection>
+#include <QDBusConnectionInterface>
 #include <QDBusMessage>
 #include <QDBusPendingCall>
 #include <QDBusReply>
@@ -75,9 +76,15 @@ void setInputRegion(QWindow *window, const QRegion &region)
 }
 }
 
-Bar::Bar(QObject *parent)
+Bar::Bar(QObject *parent, bool isBar)
     : QObject(parent)
+    , m_isBar(isBar)
 {
+    watchSettings();
+    if (!isBar) {
+        return;   // the settings window's process: just the settings
+    }
+
     // Alt+F1 opens the system menu (as it did on Plasma's panel; changeable in System Settings → Shortcuts)
     auto *menuAction = new QAction(QStringLiteral("Open the system menu"), this);
     menuAction->setObjectName(QStringLiteral("system-menu"));
@@ -184,8 +191,12 @@ void Bar::placeWindow()
     m_window->show();
 }
 
+// For screenshots: KODABAR_DEMO_NAME / KODABAR_DEMO_FACE stand in for your name and photo
 QString Bar::userName() const
 {
+    if (qEnvironmentVariableIsSet("KODABAR_DEMO_NAME")) {
+        return qEnvironmentVariable("KODABAR_DEMO_NAME");
+    }
     const KUser user;
     const QString full = user.property(KUser::FullName).toString();
     return full.isEmpty() ? user.loginName() : full;
@@ -193,6 +204,10 @@ QString Bar::userName() const
 
 QString Bar::userFace() const
 {
+    if (qEnvironmentVariableIsSet("KODABAR_DEMO_FACE")) {
+        const QString face = qEnvironmentVariable("KODABAR_DEMO_FACE");
+        return face.isEmpty() ? QString() : QUrl::fromLocalFile(face).toString();
+    }
     const QString path = KUser().faceIconPath();
     return path.isEmpty() || !QFile::exists(path) ? QString() : QUrl::fromLocalFile(path).toString();
 }
@@ -367,6 +382,98 @@ void Bar::setStartAtLogin(bool on)
     }
     ++m_revision;
     Q_EMIT settingsChanged();
+}
+
+QVariantList Bar::trayApps() const
+{
+    auto bus = QDBusConnection::sessionBus();
+    const QDBusReply<QDBusVariant> reply = bus.call(
+        [] {
+            auto m = QDBusMessage::createMethodCall(QStringLiteral("org.kde.StatusNotifierWatcher"), QStringLiteral("/StatusNotifierWatcher"),
+                                                    QStringLiteral("org.freedesktop.DBus.Properties"), QStringLiteral("Get"));
+            m << QStringLiteral("org.kde.StatusNotifierWatcher") << QStringLiteral("RegisteredStatusNotifierItems");
+            return m;
+        }(),
+        QDBus::Block, 500);
+    QVariantList apps;
+    if (!reply.isValid()) {
+        return apps;
+    }
+    for (const QString &item : reply.value().variant().toStringList()) {
+        // "service/path" (or just "service", at the default path)
+        const int slash = item.indexOf(QLatin1Char('/'));
+        const QString service = slash < 0 ? item : item.left(slash);
+        const QString path = slash < 0 ? QStringLiteral("/StatusNotifierItem") : item.mid(slash);
+        auto m = QDBusMessage::createMethodCall(service, path, QStringLiteral("org.freedesktop.DBus.Properties"), QStringLiteral("GetAll"));
+        m << QStringLiteral("org.kde.StatusNotifierItem");
+        const QDBusReply<QVariantMap> props = bus.call(m, QDBus::Block, 300);
+        if (!props.isValid()) {
+            continue;
+        }
+        const QVariantMap p = props.value();
+        const QString id = p.value(QStringLiteral("Id")).toString();
+        if (id.isEmpty()) {
+            continue;
+        }
+        const QString title = p.value(QStringLiteral("Title")).toString();
+        apps << QVariantMap{{QStringLiteral("id"), id},
+                            {QStringLiteral("title"), title.isEmpty() ? id : title},
+                            {QStringLiteral("icon"), p.value(QStringLiteral("IconName")).toString()}};
+    }
+    return apps;
+}
+
+void Bar::openSettingsWindow() const
+{
+    auto bus = QDBusConnection::sessionBus();
+    const QString service = QStringLiteral("io.github.jskrt.kodabar.Settings");
+    if (bus.interface()->isServiceRegistered(service)) {
+        // already open: bring it forward
+        bus.asyncCall(QDBusMessage::createMethodCall(service, QStringLiteral("/KodaBar"), QStringLiteral("io.github.jskrt.kodabar"), QStringLiteral("OpenSettings")));
+        return;
+    }
+    QProcess::startDetached(QCoreApplication::applicationFilePath(), {QStringLiteral("--settings-window")});
+}
+
+void Bar::OpenSettings()
+{
+    if (m_isBar) {
+        openSettingsWindow();
+    } else {
+        Q_EMIT settingsRequested();   // (the settings window raises itself)
+    }
+}
+
+// kodabarrc changed (by the settings window, which is another process, or by hand): apply it
+void Bar::watchSettings()
+{
+    const QString path = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/kodabarrc");
+    auto *watcher = new QFileSystemWatcher(this);
+    watcher->addPath(QFileInfo(path).absolutePath());
+    if (QFile::exists(path)) {
+        watcher->addPath(path);
+    }
+    auto *debounce = new QTimer(this);
+    debounce->setSingleShot(true);
+    debounce->setInterval(100);
+    connect(debounce, &QTimer::timeout, this, [this, watcher, path] {
+        if (QFile::exists(path) && !watcher->files().contains(path)) {
+            watcher->addPath(path);
+        }
+        const QByteArray now = [&] { QFile f(path); return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray(); }();
+        if (now == m_lastSettings) {
+            return;
+        }
+        m_lastSettings = now;
+        KSharedConfig::openConfig(QStringLiteral("kodabarrc"))->reparseConfiguration();
+        ++m_revision;
+        Q_EMIT settingsChanged();
+        placeWindow();   // (the screen may have changed)
+    });
+    connect(watcher, &QFileSystemWatcher::fileChanged, debounce, qOverload<>(&QTimer::start));
+    connect(watcher, &QFileSystemWatcher::directoryChanged, debounce, qOverload<>(&QTimer::start));
+    QFile f(path);
+    m_lastSettings = f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
 }
 
 QString Bar::findProgram(const QStringList &programs) const

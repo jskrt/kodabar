@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Jaskeerat Sethi
 // SPDX-License-Identifier: GPL-3.0-or-later
 // kodabar's settings window, in the card style of current KDE apps (like searchdock's). Every
-// switch applies at once (~/.config/kodabarrc).
+// switch applies at once (~/.config/kodabarrc, which the bar watches). It runs as its own small
+// process, an ordinary app window with the desktop's style and colors.
 import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
@@ -12,6 +13,12 @@ Kirigami.ApplicationWindow {
     id: settingsWin
 
     title: "kodabar Settings"
+    visible: true
+    // (this window is its own process: opening the settings again just brings it forward)
+    Connections { target: Bar; function onSettingsRequested() { settingsWin.show(); settingsWin.raise(); settingsWin.requestActivate() } }
+    // apps' tray icons right now
+    property var trayApps: Bar.trayApps()
+    onActiveChanged: if (active) trayApps = Bar.trayApps()
     width: Kirigami.Units.gridUnit * 30
     height: Kirigami.Units.gridUnit * 42
     minimumWidth: Kirigami.Units.gridUnit * 24
@@ -30,6 +37,30 @@ Kirigami.ApplicationWindow {
         ["battery", "Battery", "battery-080-symbolic"],
         ["notifications", "Notifications", "notifications-symbolic"],
     ]
+    function setting(key, fallback) { Bar.revision; return Bar.setting(key, fallback) }
+
+    // weather places (Open-Meteo's geocoding: it gets only what you type)
+    property var places: []
+    function searchPlaces(text) {
+        if (text.trim().length < 2) { places = []; return }
+        const xhr = new XMLHttpRequest()
+        xhr.onreadystatechange = () => {
+            if (xhr.readyState !== XMLHttpRequest.DONE || xhr.status !== 200) return
+            try { places = (JSON.parse(xhr.responseText).results || []).slice(0, 5) } catch (e) { places = [] }
+        }
+        xhr.open("GET", "https://geocoding-api.open-meteo.com/v1/search?count=5&format=json&name=" + encodeURIComponent(text.trim())
+                 + "&language=" + Qt.locale().name.split("_")[0])
+        xhr.send()
+    }
+    function choosePlace(p) {
+        const name = [p.name, p.admin1, p.country].filter(x => x).join(", ")
+        Bar.setSetting("Weather/placeDisplayName", name)
+        Bar.setSetting("Weather/latitude", String(p.latitude))
+        Bar.setSetting("Weather/longitude", String(p.longitude))
+        placeField.text = name
+        places = []
+    }
+
     pageStack.initialPage: FormCard.FormCardPage {
         title: "kodabar"
 
@@ -143,16 +174,15 @@ Kirigami.ApplicationWindow {
         }
 
         // ---- apps' tray icons ----
-        FormCard.FormHeader { title: "App Icons"; visible: Tray.items.length > 0 }
+        FormCard.FormHeader { title: "App Icons"; visible: settingsWin.trayApps.length > 0 }
         FormCard.FormCard {
-            visible: Tray.items.length > 0
+            visible: settingsWin.trayApps.length > 0
             Repeater {
-                model: Tray.items
+                model: settingsWin.trayApps
                 FormCard.FormSwitchDelegate {
                     required property var modelData
                     text: modelData.title
-                    description: modelData.status === "Passive" ? "Shown when it has something to show" : ""
-                    icon.source: modelData.icon
+                    icon.name: modelData.icon || "application-x-executable"
                     checked: settingsWin.setting("Tray/show_" + modelData.id, true)
                     onToggled: Bar.setSetting("Tray/show_" + modelData.id, checked)
                 }
@@ -169,8 +199,7 @@ Kirigami.ApplicationWindow {
                 model: ["Primary screen"].concat(Bar.screenNames)
                 currentIndex: chosen === "" ? 0 : Math.max(0, Bar.screenNames.indexOf(chosen) + 1)
                 onActivated: index => {
-                    Bar.setSetting("General/screen", index === 0 ? "" : Bar.screenNames[index - 1])
-                    Bar.placeWindow()
+                    Bar.setSetting("General/screen", index === 0 ? "" : Bar.screenNames[index - 1])   // (the bar moves when it sees this)
                 }
             }
             FormCard.FormDelegateSeparator {}

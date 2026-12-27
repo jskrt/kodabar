@@ -25,6 +25,8 @@
 #include <QApplication>
 #include <QQmlComponent>
 #include <QQmlEngine>
+#include <QQmlApplicationEngine>
+#include <QIcon>
 #include <PlasmaQuick/PlasmaQuick>
 #include <QQmlContext>
 #include <QQuickWindow>
@@ -41,6 +43,9 @@ int main(int argc, char *argv[])
     const QCommandLineOption menuOption(QStringLiteral("system-menu"), QStringLiteral("Open the system menu."));
     const QCommandLineOption settingsOption(QStringLiteral("settings"), QStringLiteral("Open the settings."));
     parser.addOption(settingsOption);
+    QCommandLineOption settingsWindowOption(QStringLiteral("settings-window"), QStringLiteral("(Internal) Be the settings window."));
+    settingsWindowOption.setFlags(QCommandLineOption::HiddenFromHelp);
+    parser.addOption(settingsWindowOption);
     parser.addOption(menuOption);
     const QCommandLineOption openOption(QStringLiteral("menu"), QStringLiteral("Open a menu of the running bar: system, app, user, clock, or an app menu's name (File, Edit, …)."), QStringLiteral("name"));
     parser.addOption(openOption);
@@ -52,6 +57,34 @@ int main(int argc, char *argv[])
         cli.setApplicationVersion(QStringLiteral(KODABAR_VERSION));
         if (parser.parse(cli.arguments()) && (parser.isSet(helpOption) || parser.isSet(versionOption) || parser.isSet(QStringLiteral("help-all")))) {
             parser.process(cli);   // prints and exits
+        }
+    }
+
+    // The settings window: its own small process, an ordinary app window (with the desktop's
+    // style and colors, which the bar's process doesn't have: it runs Plasma's engine)
+    for (int i = 1; i < argc; ++i) {
+        if (qstrcmp(argv[i], "--settings-window") == 0) {
+            QApplication app(argc, argv);
+            app.setApplicationName(QStringLiteral("kodabar"));
+            app.setApplicationVersion(QStringLiteral(KODABAR_VERSION));
+            app.setOrganizationDomain(QStringLiteral("jskrt.github.io"));
+            QGuiApplication::setDesktopFileName(kService);
+            app.setWindowIcon(QIcon::fromTheme(kService));
+            auto bus = QDBusConnection::sessionBus();
+            const QString service = kService + QStringLiteral(".Settings");
+            if (bus.interface()->isServiceRegistered(service)) {
+                return 0;   // already open
+            }
+            Bar settings(nullptr, false);
+            bus.registerObject(QStringLiteral("/KodaBar"), &settings, QDBusConnection::ExportScriptableSlots);
+            bus.registerService(service);
+            QQmlApplicationEngine engine;
+            engine.rootContext()->setContextProperty(QStringLiteral("Bar"), &settings);
+            engine.load(QUrl(QStringLiteral("qrc:/qt/qml/KodaBar/Settings.qml")));
+            if (engine.rootObjects().isEmpty()) {
+                return 1;
+            }
+            return app.exec();
         }
     }
 
@@ -99,6 +132,9 @@ int main(int argc, char *argv[])
     AppMenu trayMenu;   // the menus of tray icons (DBusMenu, like the app menus)
     bus.registerObject(QStringLiteral("/KodaBar"), &bar, QDBusConnection::ExportScriptableSlots);
     bus.registerService(kService);
+    // We're a global menu bar: KDE's appmenu module turns on the menu registrar (apps then hand
+    // their menus over instead of showing them in their windows) while this name is taken.
+    bus.registerService(QStringLiteral("org.kde.kappmenuview"));
 
     // The bar's QML runs in Plasma's shared engine, so the widgets' items can live in its window
     auto engine = PlasmaQuick::globalEngine();

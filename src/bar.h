@@ -35,7 +35,8 @@ class Bar : public QObject
     Q_PROPERTY(QStringList screenNames READ screenNames NOTIFY screensChanged)
 
 public:
-    explicit Bar(QObject *parent = nullptr);
+    // `isBar`: false in the settings window's own process (no shortcut, no window to place)
+    explicit Bar(QObject *parent = nullptr, bool isBar = true);
 
     void setupWindow(QQuickWindow *window);
 
@@ -55,6 +56,10 @@ public:
     // A setting, "Group/key" (e.g. "Items/weather", "Clock/showDate"), or `fallback`
     Q_INVOKABLE QVariant setting(const QString &key, const QVariant &fallback) const;
     Q_INVOKABLE void setSetting(const QString &key, const QVariant &value);
+    // Apps with an icon in the tray right now (StatusNotifierItem): [{ id, title, icon }]
+    Q_INVOKABLE QVariantList trayApps() const;
+    // Opens the settings window (its own process, so it looks like any other app)
+    Q_INVOKABLE void openSettingsWindow() const;
     // Holidays in the calendar need a region (Plasma's holiday plugin setting): set one from the
     // locale (en_US -> "us_en-us") if none is chosen yet
     Q_INVOKABLE void ensureHolidayRegion() const;
@@ -83,7 +88,7 @@ public Q_SLOTS:
     // Opens a menu by name: "system", "app" (the app name's menu), "user", "clock", or one of the
     // app's menus by its label ("File", "Edit", …)
     Q_SCRIPTABLE void OpenMenu(const QString &name) { Q_EMIT menuRequested(name); }
-    Q_SCRIPTABLE void OpenSettings() { Q_EMIT settingsRequested(); }
+    Q_SCRIPTABLE void OpenSettings();
 
 Q_SIGNALS:
     void menuRequested(const QString &name);
@@ -96,6 +101,9 @@ private:
     void readGlassOpacity();
     qreal m_glassOpacity = 0.7;
     QQuickWindow *m_window = nullptr;
+    bool m_isBar = true;
+    QByteArray m_lastSettings;
+    void watchSettings();
     QScreen *targetScreen() const;
     int m_revision = 0;
 };

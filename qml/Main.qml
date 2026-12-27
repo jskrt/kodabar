@@ -107,18 +107,10 @@ Window {
     // ---- settings (~/.config/kodabarrc) -------------------------------------------------------
     function setting(key, fallback) { Bar.revision; return Bar.setting(key, fallback) }
     function item(key) { return setting("Items/" + key, true) }
-    Loader {
-        id: settingsLoader
-        active: false
-        sourceComponent: Settings {}
-        onLoaded: { item.show(); item.raise(); item.requestActivate() }
-    }
     function openSettings() {
         closeMenus()
-        if (settingsLoader.item) { settingsLoader.item.show(); settingsLoader.item.raise(); settingsLoader.item.requestActivate() }
-        else settingsLoader.active = true
+        Bar.openSettingsWindow()   // (its own process: an ordinary app window)
     }
-    Connections { target: Bar; function onSettingsRequested() { win.openSettings() } }
     PlasmaNM.ConnectionIcon { id: networkIcon }
     // the clipboard history (Klipper runs in kodabar while this exists: keep it for the whole run)
     Klipper.HistoryModel { id: clipboardHistory }
@@ -186,8 +178,11 @@ Window {
         }
         function deg(v) { return Math.round(v) + "°" }
         function compass(d) { return ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][Math.round(((d % 360) + 360) % 360 / 45) % 8] }
-        // "2026-12-27" as a local date (not UTC midnight)
-        function day(s) { const p = s.split("-"); return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])) }
+        // a day of the forecast (Unix time of its midnight, there) as a date here, for its weekday
+        function day(t) {
+            const off = forecast ? forecast.utc_offset_seconds : 0
+            return new Date((t + off) * 1000 + new Date().getTimezoneOffset() * 60000)
+        }
 
         readonly property string temperature: ready ? deg(cur.temperature_2m) + (imperial ? "F" : "C") : ""
         readonly property string short: ready ? deg(cur.temperature_2m) : ""
@@ -215,7 +210,7 @@ Window {
             const now = new Date(); now.setMinutes(0, 0, 0)
             const use24h = win.setting("Clock/use24h", false)
             for (let i = 0; i < h.time.length && out.length < 24; ++i) {
-                const t = new Date(h.time[i])   // local time (the forecast is in this place's time zone)
+                const t = new Date(h.time[i] * 1000)   // (Unix time: shown in this computer's time)
                 if (t < now) continue
                 out.push({ time: out.length === 0 ? "Now" : Qt.formatTime(t, use24h ? "HH:mm" : "h AP"),
                            icon: describe(h.weather_code[i], h.is_day[i] === 1)[1],
@@ -233,7 +228,7 @@ Window {
                 + "&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m,is_day"
                 + "&hourly=temperature_2m,precipitation_probability,weather_code,is_day"
                 + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max"
-                + "&forecast_days=10&timezone=auto"
+                + "&forecast_days=10&timezone=auto&timeformat=unixtime"
                 + (imperial ? "&temperature_unit=fahrenheit&wind_speed_unit=mph" : "")
             const xhr = new XMLHttpRequest()
             xhr.onreadystatechange = () => {
