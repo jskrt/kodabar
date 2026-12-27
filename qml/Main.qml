@@ -779,6 +779,8 @@ Window {
             onGeometryChanged: Qt.callLater(win.updateRegions)
             ClipboardPanel {
                 history: clipboardHistory
+                shown: clipboardDropdown.open
+                onKeyboardWanted: on => Bar.setKeyboard(win, on)
                 onPicked: win.closeMenus()
                 onSettingsRequested: { win.closeMenus(); klipperInterface.configure() }
             }
