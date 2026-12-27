@@ -34,7 +34,9 @@ glass, and kodabar follows searchdock's glass setting so the bar and the dock al
 - **The clock**: a calendar with your events (from KDE's calendars, so Google Calendar and others
   once added in KOrganizer or System Settings → Online Accounts), holidays, and an Upcoming view.
 
-The volume and brightness keys show a slider that drops out from under their icon. Right click an
+While a window is full screen, the bar steps aside; touch the top edge of the screen to bring it
+back, like a Mac. The volume and brightness keys show a slider that drops out from under their
+icon. Right click an
 empty part of the bar for **Bar Settings**: choose which items show, the clock's format, the
 weather's place, which screen the bar is on, and starting at login.
 

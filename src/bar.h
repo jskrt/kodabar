@@ -62,6 +62,9 @@ public:
     // Glass: each shape { x, y, width, height, radius, clipTop (optional: only below this y), noInput (optional: blurred only) } is blurred and clickable; `clickRects` are
     // clickable too. Everything else in the window is see-through and clicks go to what's below.
     Q_INVOKABLE void setRegions(QQuickWindow *window, const QVariantList &shapes, const QVariantList &clickRects);
+    // Above full-screen windows (while one is active: the bar hides and comes back from the top
+    // edge), or with the other panels (normally)
+    Q_INVOKABLE void setAboveFullScreen(QQuickWindow *window, bool on);
     // Keyboard focus for the bar's window: only while typing (a Wi-Fi password)
     Q_INVOKABLE void setKeyboard(QQuickWindow *window, bool on);
     // The weather to show (~/.config/kodabarrc [Weather]; first run: taken from Plasma's weather

@@ -58,7 +58,7 @@ Requires:       qt6-qtbase%{?_isa} = %{_qt6_version}
 %description
 kodabar is a top bar for KDE Plasma on Wayland, in the spirit of a Mac's menu
 bar: your photo opens the system menu, then come the active app's name and its
-own menus (File, Edit, ...). On the right, compact status items have dropdowns
+own menus (File, Edit, ...). On the right, compact status items have menus
 that slide out of the bar: sound with per-app volume and media controls, Wi-Fi,
 Bluetooth, battery and power modes, brightness and Night Light, weather
 (hourly, 7 and 10 days), a calendar with your events, clipboard history,

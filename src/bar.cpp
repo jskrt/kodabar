@@ -235,6 +235,13 @@ void Bar::setRegions(QQuickWindow *window, const QVariantList &shapes, const QVa
     setInputRegion(window, clickable);
 }
 
+void Bar::setAboveFullScreen(QQuickWindow *window, bool on)
+{
+    if (window) {
+        LayerShellQt::Window::get(window)->setLayer(on ? LayerShellQt::Window::LayerOverlay : LayerShellQt::Window::LayerTop);
+    }
+}
+
 void Bar::setKeyboard(QQuickWindow *window, bool on)
 {
     if (!window) {

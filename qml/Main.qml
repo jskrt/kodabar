@@ -45,6 +45,26 @@ Window {
         onDataChanged: win.updateActive()
     }
     property var activeIndex: null
+
+    // ---- full screen: the bar steps aside, and comes back from the top edge ----------------------
+    // (while the active window is full screen, the bar sits above it, slid out of sight, with a
+    // thin strip along the top edge that brings it back; it leaves again when the pointer does)
+    property bool fullScreen: false
+    property bool revealed: false
+    readonly property bool barHidden: fullScreen && !revealed && !menuOpen
+    onFullScreenChanged: {
+        revealed = false
+        Bar.setAboveFullScreen(win, fullScreen)
+        Qt.callLater(updateRegions)
+    }
+    onBarHiddenChanged: Qt.callLater(updateRegions)
+    onMenuOpenChanged: if (!menuOpen && fullScreen) barHideTimer.restart()
+    Timer { id: revealTest; interval: 3000; onTriggered: barHideTimer.restart() }
+    Timer {
+        id: barHideTimer
+        interval: 700
+        onTriggered: if (!barHover.hovered && !win.menuOpen) win.revealed = false
+    }
     property string appName: ""
     property string appId: ""
     property var pendingTarget: null        // the menu target, held back while a menu is open
@@ -61,6 +81,7 @@ Window {
         }
         noActiveTimer.stop()
         activeIndex = i
+        fullScreen = role(i, TaskManager.AbstractTasksModel.IsFullScreen) === true
         appName = role(i, TaskManager.AbstractTasksModel.AppName) || role(i, Qt.DisplayRole) || ""
         appId = role(i, TaskManager.AbstractTasksModel.AppId) || ""
         setTarget(role(i, TaskManager.AbstractTasksModel.ApplicationMenuServiceName) || "",
@@ -72,7 +93,7 @@ Window {
         onTriggered: {
             const i = tasks.activeTask
             if ((i && i.valid) || win.levels.length || Qt.application.state === Qt.ApplicationActive) return
-            win.appName = ""; win.appId = ""; win.activeIndex = null
+            win.appName = ""; win.appId = ""; win.activeIndex = null; win.fullScreen = false
             win.setTarget("", "")
         }
     }
@@ -393,6 +414,7 @@ Window {
             else if (n.startsWith("volume:")) { if (win.openKey !== "volume") win.openDropdown("volume", volumeButton, volumeDropdown); volumePanel.tab = n.slice(7) }   // volume:output, volume:input
             else if (n === "settings") win.openSettings()
             else if (n === "bar") win.toggleBarMenu(win.width / 2)
+            else if (n === "reveal") { win.revealed = true; Qt.callLater(win.updateRegions); revealTest.restart() }   // as if the top edge was touched (for a few seconds)
             else if (n === "tray" && trayRepeater.count > 0) trayRepeater.itemAt(0).secondary(Qt.RightButton)   // the first tray icon's menu
             else if (n === "notifications") win.toggleDropdown("notifications", bellButton, notificationsDropdown)
             else if (n === "devices") win.toggleDropdown("devices", devicesButton, devicesDropdown)
@@ -480,6 +502,10 @@ Window {
     }
     // ---- regions: blur and clicks for the glass, and everything while a menu is open ----------
     function updateRegions() {
+        if (barHidden) {
+            Bar.setRegions(win, [], [Qt.rect(0, 0, win.width, 2)])
+            return
+        }
         // KWin blurs the whole blur region as one: when it grows (a menu opens) the bar's blur
         // comes out darker. A pixel in the far corner keeps the region's extent the same always.
         const shapes = [{ x: 0, y: 0, width: win.width, height: barH, radius: 0 },
@@ -530,7 +556,13 @@ Window {
             id: barGlass
             width: parent.width
             height: win.barH
+            y: win.barHidden ? -height : 0
+            Behavior on y { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
             color: win.glassColor
+            HoverHandler {
+                id: barHover
+                onHoveredChanged: if (!hovered && win.fullScreen) barHideTimer.restart()
+            }
             Rectangle {   // a hairline along the bottom edge
                 anchors.bottom: parent.bottom
                 width: parent.width; height: 1
@@ -888,6 +920,15 @@ Window {
                 onDone: win.closeMenus()
                 onSettingsRequested: { win.closeMenus(); Bar.run("systemsettings", ["kcm_pulseaudio"]) }
             }
+        }
+
+        // the top edge, while the bar is hidden over a full-screen window: touch it to bring the bar back
+        MouseArea {
+            visible: win.barHidden
+            width: parent.width
+            height: 2
+            hoverEnabled: true
+            onContainsMouseChanged: if (containsMouse) { win.revealed = true; Qt.callLater(win.updateRegions) }
         }
 
         // Volume / brightness changed by the keys (or another app): a slider drops out of the
