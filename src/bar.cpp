@@ -191,11 +191,6 @@ QString Bar::userName() const
     return full.isEmpty() ? user.loginName() : full;
 }
 
-QString Bar::loginName() const
-{
-    return KUser().loginName();
-}
-
 QString Bar::userFace() const
 {
     const QString path = KUser().faceIconPath();
@@ -365,45 +360,6 @@ void Bar::setStartAtLogin(bool on)
     }
     ++m_revision;
     Q_EMIT settingsChanged();
-}
-
-QVariantList Bar::trayApps() const
-{
-    auto bus = QDBusConnection::sessionBus();
-    const QDBusReply<QDBusVariant> reply = bus.call(
-        [] {
-            auto m = QDBusMessage::createMethodCall(QStringLiteral("org.kde.StatusNotifierWatcher"), QStringLiteral("/StatusNotifierWatcher"),
-                                                    QStringLiteral("org.freedesktop.DBus.Properties"), QStringLiteral("Get"));
-            m << QStringLiteral("org.kde.StatusNotifierWatcher") << QStringLiteral("RegisteredStatusNotifierItems");
-            return m;
-        }(),
-        QDBus::Block, 500);
-    QVariantList apps;
-    if (!reply.isValid()) {
-        return apps;
-    }
-    for (const QString &item : reply.value().variant().toStringList()) {
-        // "service/path" (or just "service", at the default path)
-        const int slash = item.indexOf(QLatin1Char('/'));
-        const QString service = slash < 0 ? item : item.left(slash);
-        const QString path = slash < 0 ? QStringLiteral("/StatusNotifierItem") : item.mid(slash);
-        auto m = QDBusMessage::createMethodCall(service, path, QStringLiteral("org.freedesktop.DBus.Properties"), QStringLiteral("GetAll"));
-        m << QStringLiteral("org.kde.StatusNotifierItem");
-        const QDBusReply<QVariantMap> props = bus.call(m, QDBus::Block, 300);
-        if (!props.isValid()) {
-            continue;
-        }
-        const QVariantMap p = props.value();
-        const QString id = p.value(QStringLiteral("Id")).toString();
-        if (id.isEmpty()) {
-            continue;
-        }
-        const QString title = p.value(QStringLiteral("Title")).toString();
-        apps << QVariantMap{{QStringLiteral("id"), id},
-                            {QStringLiteral("title"), title.isEmpty() ? id : title},
-                            {QStringLiteral("icon"), p.value(QStringLiteral("IconName")).toString()}};
-    }
-    return apps;
 }
 
 QString Bar::findProgram(const QStringList &programs) const

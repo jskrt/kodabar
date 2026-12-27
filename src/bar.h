@@ -20,7 +20,6 @@ class Bar : public QObject
     Q_CLASSINFO("D-Bus Interface", "io.github.jskrt.kodabar")
     Q_PROPERTY(int height READ height CONSTANT)                 // the bar's own height (the window is taller, for menus)
     Q_PROPERTY(QString userName READ userName CONSTANT)          // full name, or the login name
-    Q_PROPERTY(QString loginName READ loginName CONSTANT)
     Q_PROPERTY(QString userFace READ userFace CONSTANT)          // file URL of the user's picture, or ""
     Q_PROPERTY(QString version READ version CONSTANT)
     // How see-through the glass is: the dock's setting (searchdock's GlassOpacity), so the bar,
@@ -42,7 +41,6 @@ public:
 
     int height() const { return 30; }
     QString userName() const;
-    QString loginName() const;
     QString userFace() const;
     QString version() const;
     qreal glassOpacity() const { return m_glassOpacity; }
@@ -60,8 +58,6 @@ public:
     // Holidays in the calendar need a region (Plasma's holiday plugin setting): set one from the
     // locale (en_US -> "us_en-us") if none is chosen yet
     Q_INVOKABLE void ensureHolidayRegion() const;
-    // Apps with an icon in the tray right now (StatusNotifierItem): [{ id, title, icon }]
-    Q_INVOKABLE QVariantList trayApps() const;
 
     // Glass: each shape { x, y, width, height, radius, clipTop (optional: only below this y), noInput (optional: blurred only) } is blurred and clickable; `clickRects` are
     // clickable too. Everything else in the window is see-through and clicks go to what's below.

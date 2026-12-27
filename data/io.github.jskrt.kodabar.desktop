@@ -1,9 +1,16 @@
 [Desktop Entry]
 Type=Application
 Name=kodabar
-Comment=A top bar with the system menu, app menus, user menu and clock in one pane of glass
+GenericName=Top Bar
+Comment=A top bar for KDE Plasma in one pane of glass
 Exec=kodabar
-Icon=start-here-kde
-Categories=Utility;
-NoDisplay=true
+Icon=io.github.jskrt.kodabar
+Categories=Utility;Qt;KDE;
+Keywords=panel;menu bar;top bar;global menu;tray;status;
+StartupNotify=false
 X-KDE-Wayland-Interfaces=org_kde_plasma_window_management,org_kde_plasma_shell
+Actions=Settings;
+
+[Desktop Action Settings]
+Name=Bar Settings
+Exec=kodabar --settings

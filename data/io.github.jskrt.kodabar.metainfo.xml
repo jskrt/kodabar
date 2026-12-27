@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026 Jaskeerat Sethi -->
+<!-- SPDX-License-Identifier: CC0-1.0 -->
+<component type="desktop-application">
+  <id>io.github.jskrt.kodabar</id>
+  <name>kodabar</name>
+  <summary>A top bar for KDE Plasma in one pane of glass</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <developer id="io.github.jskrt">
+    <name>Jaskeerat Sethi</name>
+  </developer>
+  <description>
+    <p>
+      kodabar is a top bar for KDE Plasma on Wayland, in the spirit of a Mac's menu bar. On the
+      left: your photo, which opens the system menu, then the active app's name and its own menus
+      (File, Edit, …). On the right: compact status items whose dropdowns slide out of the bar,
+      all in the same blurred glass as the menus.
+    </p>
+    <ul>
+      <li>The active app's menus, from KDE's global menu</li>
+      <li>Sound: overall and per-app volume, media controls for each app that's playing, and the microphone</li>
+      <li>Wi-Fi, Bluetooth, battery and power modes, brightness, keyboard backlight and Night Light</li>
+      <li>Weather now, hourly, and for 7 or 10 days</li>
+      <li>A calendar with your events (from KDE's calendars, such as Google Calendar) and holidays</li>
+      <li>Clipboard history with search and stars, removable drives, notifications</li>
+      <li>Apps' tray icons, with their menus</li>
+      <li>The volume and brightness keys show a slider under their icon</li>
+      <li>A settings window to choose what's on the bar</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">io.github.jskrt.kodabar.desktop</launchable>
+  <url type="homepage">https://github.com/jskrt/kodabar</url>
+  <url type="bugtracker">https://github.com/jskrt/kodabar/issues</url>
+  <url type="vcs-browser">https://github.com/jskrt/kodabar</url>
+  <categories>
+    <category>Utility</category>
+  </categories>
+  <keywords>
+    <keyword>panel</keyword>
+    <keyword>menu bar</keyword>
+    <keyword>top bar</keyword>
+    <keyword>global menu</keyword>
+  </keywords>
+  <requires>
+    <control>pointing</control>
+  </requires>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.1" date="2026-12-27">
+      <description>
+        <p>First public release.</p>
+      </description>
+    </release>
+  </releases>
+</component>

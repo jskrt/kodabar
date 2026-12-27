@@ -62,3 +62,5 @@ target_link_libraries(kodabar PRIVATE
 
 install(TARGETS kodabar DESTINATION ${KDE_INSTALL_BINDIR})
 install(FILES data/io.github.jskrt.kodabar.desktop DESTINATION ${KDE_INSTALL_APPDIR})
+install(FILES data/io.github.jskrt.kodabar.svg DESTINATION ${KDE_INSTALL_FULL_ICONDIR}/hicolor/scalable/apps)
+install(FILES data/io.github.jskrt.kodabar.metainfo.xml DESTINATION ${KDE_INSTALL_METAINFODIR})

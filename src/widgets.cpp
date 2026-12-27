@@ -140,17 +140,6 @@ Plasma::Applet *Widgets::applet(const QString &plugin, bool create)
     return a;
 }
 
-QString Widgets::find(const QString &suffix) const
-{
-    if (m_containment) {
-        for (Plasma::Applet *a : m_containment->applets()) {
-            if (a->pluginMetaData().pluginId().endsWith(suffix)) {
-                return a->pluginMetaData().pluginId();
-            }
-        }
-    }
-    return {};
-}
 
 QQuickItem *Widgets::item(const QString &plugin)
 {
@@ -165,19 +154,4 @@ QQuickItem *Widgets::item(const QString &plugin)
     return item;
 }
 
-QVariantMap Widgets::info(const QString &plugin) const
-{
-    const KPluginMetaData md = KPackage::PackageLoader::self()->loadPackage(QStringLiteral("Plasma/Applet"), plugin).metadata();
-    KPluginMetaData meta = md.isValid() ? md : KPluginMetaData(QStringLiteral("plasma/applets/") + plugin);
-    return {{QStringLiteral("name"), meta.isValid() && !meta.name().isEmpty() ? meta.name() : plugin},
-            {QStringLiteral("icon"), meta.isValid() ? meta.iconName() : QString()}};
-}
 
-void Widgets::configure(const QString &plugin)
-{
-    if (Plasma::Applet *a = applet(plugin, false)) {
-        if (QAction *configure = a->internalAction(QStringLiteral("configure"))) {
-            configure->trigger();
-        }
-    }
-}

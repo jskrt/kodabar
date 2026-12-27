@@ -293,6 +293,14 @@ Window {
     readonly property bool menuOpen: levels.length > 0 || dropdownKeys.indexOf(openKey) >= 0
     readonly property var dropdownKeys: ["clock", "volume", "bluetooth", "wifi", "battery", "brightness", "weather", "clipboard", "notifications", "devices"]   // the bar's own dropdowns (not item menus)
 
+    // the bar's own menu (right click on an empty part of it)
+    function toggleBarMenu(x) {
+        if (openKey === "bar") { closeMenus(); return }
+        barMenuAnchor.x = x
+        openMenu("bar", barMenuAnchor, [
+            { label: "Bar Settings…", icon: "configure-symbolic", act: () => win.openSettings() },
+        ], -1, true)
+    }
     // where the open menus' entries come from: the app's menus (AppMenu) or a tray icon's (TrayMenu)
     property var menuSource: AppMenu
     function openMenu(key, button, items, dbusId, showIcons, source) {
@@ -384,6 +392,7 @@ Window {
             else if (n === "volume") win.toggleDropdown("volume", volumeButton, volumeDropdown)
             else if (n.startsWith("volume:")) { if (win.openKey !== "volume") win.openDropdown("volume", volumeButton, volumeDropdown); volumePanel.tab = n.slice(7) }   // volume:output, volume:input
             else if (n === "settings") win.openSettings()
+            else if (n === "bar") win.toggleBarMenu(win.width / 2)
             else if (n === "tray" && trayRepeater.count > 0) trayRepeater.itemAt(0).secondary(Qt.RightButton)   // the first tray icon's menu
             else if (n === "notifications") win.toggleDropdown("notifications", bellButton, notificationsDropdown)
             else if (n === "devices") win.toggleDropdown("devices", devicesButton, devicesDropdown)
@@ -527,6 +536,13 @@ Window {
                 width: parent.width; height: 1
                 color: Kirigami.Theme.textColor
                 opacity: 0.06
+            }
+            // right click on an empty part of the bar: its own little menu
+            Item { id: barMenuAnchor; width: 1; height: parent.height }
+            MouseArea {
+                anchors.fill: parent
+                acceptedButtons: Qt.RightButton
+                onPressed: m => win.toggleBarMenu(m.x)
             }
 
             Row {

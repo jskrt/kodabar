@@ -40,7 +40,7 @@ Kirigami.ApplicationWindow {
             spacing: Kirigami.Units.smallSpacing
             Kirigami.Icon {
                 Layout.alignment: Qt.AlignHCenter
-                source: "preferences-desktop-panel"
+                source: "io.github.jskrt.kodabar"
                 implicitWidth: Kirigami.Units.iconSizes.huge
                 implicitHeight: implicitWidth
             }
