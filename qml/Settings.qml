@@ -162,6 +162,18 @@ Kirigami.ApplicationWindow {
         // ---- general ----
         FormCard.FormHeader { title: "General" }
         FormCard.FormCard {
+            FormCard.FormComboBoxDelegate {
+                text: "Screen"
+                description: "The bar goes back to the primary screen when the chosen one isn't connected."
+                readonly property string chosen: settingsWin.setting("General/screen", "")
+                model: ["Primary screen"].concat(Bar.screenNames)
+                currentIndex: chosen === "" ? 0 : Math.max(0, Bar.screenNames.indexOf(chosen) + 1)
+                onActivated: index => {
+                    Bar.setSetting("General/screen", index === 0 ? "" : Bar.screenNames[index - 1])
+                    Bar.placeWindow()
+                }
+            }
+            FormCard.FormDelegateSeparator {}
             FormCard.FormSwitchDelegate {
                 text: "Start at login"
                 checked: Bar.startAtLogin

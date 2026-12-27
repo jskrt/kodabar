@@ -12,6 +12,7 @@
 
 class QQuickWindow;
 class QFileSystemWatcher;
+class QScreen;
 
 class Bar : public QObject
 {
@@ -31,6 +32,8 @@ class Bar : public QObject
     // Settings (~/.config/kodabarrc): read with setting(), bound through `revision` (bumps on change)
     Q_PROPERTY(int revision READ revision NOTIFY settingsChanged)
     Q_PROPERTY(bool startAtLogin READ startAtLogin WRITE setStartAtLogin NOTIFY settingsChanged)
+    // monitors, by output name (for the "Screen" setting; "" = the primary one)
+    Q_PROPERTY(QStringList screenNames READ screenNames NOTIFY screensChanged)
 
 public:
     explicit Bar(QObject *parent = nullptr);
@@ -47,6 +50,9 @@ public:
     int revision() const { return m_revision; }
     bool startAtLogin() const;
     void setStartAtLogin(bool on);
+    QStringList screenNames() const;
+    // puts the bar on the screen chosen in the settings (now present), else the primary one
+    Q_INVOKABLE void placeWindow();
 
     // A setting, "Group/key" (e.g. "Items/weather", "Clock/showDate"), or `fallback`
     Q_INVOKABLE QVariant setting(const QString &key, const QVariant &fallback) const;
@@ -84,10 +90,13 @@ Q_SIGNALS:
     void menuRequested(const QString &name);
     void glassOpacityChanged();
     void settingsChanged();
+    void screensChanged();
     void settingsRequested();
 
 private:
     void readGlassOpacity();
     qreal m_glassOpacity = 0.7;
+    QQuickWindow *m_window = nullptr;
+    QScreen *targetScreen() const;
     int m_revision = 0;
 };

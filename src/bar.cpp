@@ -28,6 +28,7 @@
 #include <QQuickWindow>
 #include <QRegion>
 #include <QScreen>
+#include <QTimer>
 #include <QUrl>
 #include <cmath>
 #include <functional>
@@ -118,9 +119,30 @@ void Bar::readGlassOpacity()
     }
 }
 
+QScreen *Bar::targetScreen() const
+{
+    const QString name = setting(QStringLiteral("General/screen"), QString()).toString();
+    for (QScreen *s : QGuiApplication::screens()) {
+        if (!name.isEmpty() && s->name() == name) {
+            return s;
+        }
+    }
+    return QGuiApplication::primaryScreen();
+}
+
+QStringList Bar::screenNames() const
+{
+    QStringList names;
+    for (QScreen *s : QGuiApplication::screens()) {
+        names << s->name();
+    }
+    return names;
+}
+
 void Bar::setupWindow(QQuickWindow *window)
 {
-    QScreen *screen = QGuiApplication::primaryScreen();
+    m_window = window;
+    QScreen *screen = targetScreen();
     window->setScreen(screen);
     // The surface covers the screen (menus open inside it); only the bar's strip is reserved,
     // and only the glass takes clicks.
@@ -135,6 +157,31 @@ void Bar::setupWindow(QQuickWindow *window)
     layer->setExclusiveZone(height());
     layer->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityNone);
     window->setColor(Qt::transparent);
+
+    // monitors coming and going (or a new primary): stay on the chosen one, or the primary
+    auto follow = [this] {
+        Q_EMIT screensChanged();
+        QTimer::singleShot(300, this, &Bar::placeWindow);
+    };
+    connect(qGuiApp, &QGuiApplication::screenAdded, this, follow);
+    connect(qGuiApp, &QGuiApplication::screenRemoved, this, follow);
+    connect(qGuiApp, &QGuiApplication::primaryScreenChanged, this, follow);
+}
+
+void Bar::placeWindow()
+{
+    if (!m_window) {
+        return;
+    }
+    QScreen *target = targetScreen();
+    if (!target || m_window->screen() == target) {
+        return;
+    }
+    // a layer surface is bound to its output: re-create it there
+    m_window->hide();
+    m_window->setScreen(target);
+    m_window->resize(target->size());
+    m_window->show();
 }
 
 QString Bar::userName() const
