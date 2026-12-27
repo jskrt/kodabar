@@ -371,6 +371,7 @@ Window {
             if (n === "system") win.toggleMenu("system", systemButton, win.systemItems, -1, true)
             else if (n === "app" && appButton.visible) win.toggleMenu("appname", appButton, win.appItems, -1, false)
             else if (n === "clock") win.toggleDropdown("clock", clockButton, calendarDropdown)
+            else if (n.startsWith("clock:")) { if (win.openKey !== "clock") win.openDropdown("clock", clockButton, calendarDropdown); calendar.view = n.slice(6) }   // clock:month, clock:upcoming
             else if (n === "volume") win.toggleDropdown("volume", volumeButton, volumeDropdown)
             else if (n.startsWith("volume:")) { if (win.openKey !== "volume") win.openDropdown("volume", volumeButton, volumeDropdown); volumePanel.tab = n.slice(7) }   // volume:output, volume:input
             else if (n === "settings") win.openSettings()
@@ -486,6 +487,7 @@ Window {
     onWidthChanged: Qt.callLater(updateRegions)
     onHeightChanged: Qt.callLater(updateRegions)
     Component.onCompleted: {
+        if (setting("Calendar/holidays", true)) Bar.ensureHolidayRegion()
         updateActive()
         Qt.callLater(updateRegions)
         notificationsWidget = Widgets.item("org.kde.plasma.notifications")
@@ -674,6 +676,9 @@ Window {
             pad: 16
             Calendar {
                 id: calendar
+                use24h: win.setting("Clock/use24h", false)
+                plugins: ["pimevents"].concat(win.setting("Calendar/holidays", true) ? ["holidaysevents"] : [])
+                                      .concat(win.setting("Calendar/astronomical", false) ? ["astronomicalevents"] : [])
                 readonly property string app: Bar.findProgram(["merkuro-calendar", "korganizer", "gnome-calendar"])
                 hasApp: app !== ""
                 onAppRequested: { win.closeMenus(); Bar.run(app) }

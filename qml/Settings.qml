@@ -86,6 +86,27 @@ Kirigami.ApplicationWindow {
             }
         }
 
+        // ---- calendar ----
+        FormCard.FormHeader { title: "Calendar" }
+        FormCard.FormCard {
+            FormCard.FormTextDelegate {
+                text: "Your calendars"
+                description: "Events come from KDE's calendar store. Add Google Calendar and others in KOrganizer (Settings → Configure → Calendars) or System Settings → Online Accounts."
+            }
+            FormCard.FormDelegateSeparator {}
+            FormCard.FormSwitchDelegate {
+                text: "Show holidays"
+                checked: settingsWin.setting("Calendar/holidays", true)
+                onToggled: { if (checked) Bar.ensureHolidayRegion(); Bar.setSetting("Calendar/holidays", checked) }
+            }
+            FormCard.FormDelegateSeparator {}
+            FormCard.FormSwitchDelegate {
+                text: "Show moon phases and seasons"
+                checked: settingsWin.setting("Calendar/astronomical", false)
+                onToggled: Bar.setSetting("Calendar/astronomical", checked)
+            }
+        }
+
         // ---- weather ----
         FormCard.FormHeader { title: "Weather" }
         FormCard.FormCard {

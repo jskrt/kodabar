@@ -22,6 +22,7 @@
 #include <QFileSystemWatcher>
 #include <QStandardPaths>
 #include <QGuiApplication>
+#include <QLocale>
 #include <QPalette>
 #include <QProcess>
 #include <QQuickWindow>
@@ -273,6 +274,22 @@ QString autostartPath()
 {
     return QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + QStringLiteral("/autostart/io.github.jskrt.kodabar.desktop");
 }
+}
+
+void Bar::ensureHolidayRegion() const
+{
+    KConfigGroup general(KSharedConfig::openConfig(QStringLiteral("plasma_calendar_holiday_regions")), QStringLiteral("General"));
+    if (!general.readEntry("selectedRegions", QStringList()).isEmpty()) {
+        return;
+    }
+    const QString name = QLocale().name();   // "en_US"
+    const QString language = name.section(QLatin1Char('_'), 0, 0).toLower();
+    const QString country = name.section(QLatin1Char('_'), 1, 1).toLower();
+    if (country.isEmpty()) {
+        return;
+    }
+    general.writeEntry("selectedRegions", QStringList{country + QLatin1Char('_') + language + QLatin1Char('-') + country});
+    general.syncNow();
 }
 
 bool Bar::startAtLogin() const

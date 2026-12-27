@@ -51,6 +51,9 @@ public:
     // A setting, "Group/key" (e.g. "Items/weather", "Clock/showDate"), or `fallback`
     Q_INVOKABLE QVariant setting(const QString &key, const QVariant &fallback) const;
     Q_INVOKABLE void setSetting(const QString &key, const QVariant &value);
+    // Holidays in the calendar need a region (Plasma's holiday plugin setting): set one from the
+    // locale (en_US -> "us_en-us") if none is chosen yet
+    Q_INVOKABLE void ensureHolidayRegion() const;
     // Apps with an icon in the tray right now (StatusNotifierItem): [{ id, title, icon }]
     Q_INVOKABLE QVariantList trayApps() const;
 
