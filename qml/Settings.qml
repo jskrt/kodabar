@@ -111,6 +111,30 @@ Kirigami.ApplicationWindow {
         // ---- weather ----
         FormCard.FormHeader { title: "Weather" }
         FormCard.FormCard {
+            // the place: search Open-Meteo's place names, pick one
+            FormCard.FormTextFieldDelegate {
+                id: placeField
+                label: "Location"
+                placeholderText: "Search for a city"
+                text: settingsWin.setting("Weather/placeDisplayName", "")
+                onTextEdited: placeSearch.restart()
+            }
+            Timer {
+                id: placeSearch
+                interval: 400
+                onTriggered: settingsWin.searchPlaces(placeField.text)
+            }
+            Repeater {
+                model: settingsWin.places
+                FormCard.FormButtonDelegate {
+                    required property var modelData
+                    text: modelData.name
+                    description: [modelData.admin1, modelData.country].filter(x => x).join(", ")
+                    icon.name: "mark-location-symbolic"
+                    onClicked: settingsWin.choosePlace(modelData)
+                }
+            }
+            FormCard.FormDelegateSeparator {}
             FormCard.FormSwitchDelegate {
                 text: "Show the temperature on the bar"
                 checked: settingsWin.setting("Weather/showTemperature", true)

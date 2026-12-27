@@ -134,7 +134,7 @@ Window {
     // they're looked up once through Plasma's weather service (the place Plasma's widget used).
     QtObject {
         id: weather
-        readonly property var station: Bar.weatherStation()
+        readonly property var station: { Bar.revision; return Bar.weatherStation() }
         readonly property string place: station.place ? station.place.split(",")[0] : ""
         readonly property real lat: Number(win.setting("Weather/latitude", "nan"))
         readonly property real lon: Number(win.setting("Weather/longitude", "nan"))
@@ -223,6 +223,8 @@ Window {
             xhr.send()
         }
         onLocatedChanged: fetch()
+        onLatChanged: Qt.callLater(fetch)   // a new place (settings)
+        onLonChanged: Qt.callLater(fetch)
     }
     Timer {
         interval: 30 * 60 * 1000; repeat: true; running: true; triggeredOnStart: true

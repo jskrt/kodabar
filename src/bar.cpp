@@ -236,7 +236,9 @@ QVariantMap Bar::weatherStation() const
     const QString provider = weather.readEntry("provider");
     const QString placeInfo = weather.readEntry("placeInfo");
     if (provider.isEmpty() || placeInfo.isEmpty()) {
-        return {};
+        // a place chosen in kodabar's settings (no Plasma weather station behind it)
+        const QString name = weather.readEntry("placeDisplayName");
+        return name.isEmpty() ? QVariantMap() : QVariantMap{{QStringLiteral("place"), name}};
     }
     return {{QStringLiteral("source"), provider + QStringLiteral("|weather|") + placeInfo},
             {QStringLiteral("place"), weather.readEntry("placeDisplayName", placeInfo.section(QLatin1Char('|'), 0, 0))}};
