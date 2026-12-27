@@ -30,6 +30,7 @@
 #include <PlasmaQuick/PlasmaQuick>
 #include <QQmlContext>
 #include <QQuickWindow>
+#include <QScreen>
 #include <QUrl>
 
 static const auto kService = QStringLiteral("io.github.jskrt.kodabar");
@@ -150,14 +151,19 @@ int main(int argc, char *argv[])
     engine->rootContext()->setContextProperty(QStringLiteral("TrayMenu"), &trayMenu);
     engine->addImageProvider(QStringLiteral("tray"), new TrayImageProvider(&tray));
     engine->rootContext()->setContextProperty(QStringLiteral("Widgets"), &widgets);
-    QQmlComponent component(engine.get(), QUrl(QStringLiteral("qrc:/qt/qml/KodaBar/Main.qml")));
-    auto *window = qobject_cast<QQuickWindow *>(component.create());
-    if (!window) {
-        qCritical().noquote() << component.errorString();
+    // one bar per screen it shows on (Bar makes and removes them as screens come and go)
+    auto *component = new QQmlComponent(engine.get(), QUrl(QStringLiteral("qrc:/qt/qml/KodaBar/Main.qml")), &app);
+    if (component->isError()) {
+        qCritical().noquote() << component->errorString();
         return 1;
     }
-    bar.setupWindow(window);   // before it's shown: layer-shell roles can't change afterwards
-    window->show();
+    bar.setWindowFactory([component](QScreen *screen) -> QQuickWindow * {
+        auto *window = qobject_cast<QQuickWindow *>(component->createWithInitialProperties({{QStringLiteral("screenName"), screen->name()}}));
+        if (!window) {
+            qCritical().noquote() << component->errorString();
+        }
+        return window;
+    });
     if (parser.isSet(menuOption)) {
         QMetaObject::invokeMethod(&bar, &Bar::OpenSystemMenu, Qt::QueuedConnection);
     }

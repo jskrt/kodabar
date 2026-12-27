@@ -31,6 +31,10 @@ Window {
     title: "kodabar"
 
     readonly property int barH: Bar.height
+    // one bar per screen: this one's screen, and whether it's the primary screen's (that one takes
+    // the shortcuts, the volume / brightness keys' slider, and the devices popup)
+    property string screenName: ""
+    property bool primary: true
     // the same glass as the dock (searchdock): its color, its opacity setting, its faint edge
     readonly property color glassColor: Qt.alpha(Bar.glassBase, Bar.glassOpacity)
 
@@ -58,7 +62,10 @@ Window {
         Qt.callLater(updateRegions)
     }
     onBarHiddenChanged: Qt.callLater(updateRegions)
-    onMenuOpenChanged: if (!menuOpen && fullScreen) barHideTimer.restart()
+    onMenuOpenChanged: {
+        if (!menuOpen && fullScreen) barHideTimer.restart()
+        if (!menuOpen && keyboardMenus) { keyboardMenus = false; Bar.setKeyboard(win, false) }   // (menus from the keyboard: give it back)
+    }
     Timer { id: revealTest; interval: 3000; onTriggered: barHideTimer.restart() }
     Timer {
         id: barHideTimer
@@ -81,7 +88,10 @@ Window {
         }
         noActiveTimer.stop()
         activeIndex = i
+        // full screen on this bar's screen (a full-screen window elsewhere leaves this bar alone)
+        const sg = role(i, TaskManager.AbstractTasksModel.ScreenGeometry)
         fullScreen = role(i, TaskManager.AbstractTasksModel.IsFullScreen) === true
+                     && (!sg || (sg.x === win.screen.virtualX && sg.y === win.screen.virtualY))
         appName = role(i, TaskManager.AbstractTasksModel.AppName) || role(i, Qt.DisplayRole) || ""
         appId = role(i, TaskManager.AbstractTasksModel.AppId) || ""
         setTarget(role(i, TaskManager.AbstractTasksModel.ApplicationMenuServiceName) || "",
@@ -309,6 +319,84 @@ Window {
     readonly property bool menuOpen: levels.length > 0 || dropdownKeys.indexOf(openKey) >= 0
     readonly property var dropdownKeys: ["clock", "volume", "bluetooth", "wifi", "battery", "brightness", "weather", "clipboard", "notifications", "devices"]   // the bar's own dropdowns (not item menus)
 
+    // ---- the menus from the keyboard (Ctrl+F2) ------------------------------------------------
+    // Left/Right: the bar's menus; Up/Down: entries; Right/Left: into / out of submenus;
+    // Enter: choose; Escape: back. The bar has the keyboard only while these menus are open.
+    property bool keyboardMenus: false
+    function topButtons() {
+        const list = [systemButton]
+        if (appButton.visible) list.push(appButton)
+        for (let k = 0; k < topRepeater.count; ++k) if (topRepeater.itemAt(k)) list.push(topRepeater.itemAt(k))
+        return list
+    }
+    function selectable(item) { return item && !item.separator && item.enabled !== false && !item.header }
+    function firstSelectable(items, from, step) {
+        const n = items.length
+        for (let k = 1; k <= n; ++k) {
+            const i = ((from + step * k) % n + n) % n
+            if (selectable(items[i])) return i
+        }
+        return -1
+    }
+    function setKey(level, key) {
+        const next = levels.slice()
+        next[level] = Object.assign({}, next[level], { key: key })
+        levels = next
+    }
+    function openTop(button) {
+        button.switchTo()
+        if (levels.length) setKey(0, firstSelectable(levels[0].items, -1, 1))
+    }
+    function openKeyboardMenus() {
+        const tops = topButtons()
+        keyboardMenus = true
+        Bar.setKeyboard(win, true)
+        openTop(tops.length > 2 ? tops[2] : tops[0])   // the app's first menu (or the system menu)
+        keyHandler.forceActiveFocus()
+    }
+    function moveTop(step) {
+        const tops = topButtons()
+        const at = tops.findIndex(b => b.open)
+        openTop(tops[((at < 0 ? 0 : at) + step + tops.length) % tops.length])
+        keyHandler.forceActiveFocus()
+    }
+    function menuKey(e) {
+        if (!levels.length) return
+        const deepest = levels.length - 1
+        const l = levels[deepest]
+        const key = l.key !== undefined ? l.key : -1
+        const item = key >= 0 ? l.items[key] : null
+        const intoSubmenu = () => {
+            hoverEntry(deepest, key, menuRepeater.itemAt(deepest).entryY(key), menuRepeater.itemAt(deepest))
+            if (levels.length > deepest + 1) setKey(deepest + 1, firstSelectable(levels[deepest + 1].items, -1, 1))
+        }
+        switch (e.key) {
+        case Qt.Key_Down: setKey(deepest, firstSelectable(l.items, key, 1)); break
+        case Qt.Key_Up: setKey(deepest, firstSelectable(l.items, key < 0 ? 0 : key, -1)); break
+        case Qt.Key_Right:
+            if (item && item.submenu) intoSubmenu()
+            else moveTop(1)
+            break
+        case Qt.Key_Left:
+            if (deepest > 0) { levels = levels.slice(0, deepest); setKey(deepest - 1, levels[deepest - 1].highlighted >= 0 ? levels[deepest - 1].highlighted : levels[deepest - 1].key) }
+            else moveTop(-1)
+            break
+        case Qt.Key_Return:
+        case Qt.Key_Enter:
+        case Qt.Key_Space:
+            if (!item) break
+            if (item.submenu) intoSubmenu()
+            else trigger(deepest, key)
+            break
+        case Qt.Key_Escape:
+            if (deepest > 0) levels = levels.slice(0, deepest)
+            else closeMenus()
+            break
+        default: return
+        }
+        e.accepted = true
+    }
+
     // the bar's own menu (right click on an empty part of it)
     function toggleBarMenu(x) {
         if (openKey === "bar") { closeMenus(); return }
@@ -400,6 +488,7 @@ Window {
     Connections {
         target: Bar
         function onMenuRequested(name) {
+            if (!win.primary) return   // (one bar answers: the primary screen's)
             const n = name.toLowerCase()
             if (n === "system") win.toggleMenu("system", systemButton, win.systemItems, -1, true)
             else if (n === "app" && appButton.visible) win.toggleMenu("appname", appButton, win.appItems, -1, false)
@@ -409,6 +498,8 @@ Window {
             else if (n.startsWith("volume:")) { if (win.openKey !== "volume") win.openDropdown("volume", volumeButton, volumeDropdown); volumePanel.tab = n.slice(7) }   // volume:output, volume:input
             else if (n === "settings") win.openSettings()
             else if (n === "bar") win.toggleBarMenu(win.width / 2)
+            else if (n === "keyboard") win.openKeyboardMenus()
+            else if (n.startsWith("key:")) win.menuKey({ key: Qt["Key_" + name.slice(4)], accepted: false })   // key:Down, key:Right, … (for scripts and tests)
             else if (n === "reveal") { win.revealed = true; Qt.callLater(win.updateRegions); revealTest.restart() }   // as if the top edge was touched (for a few seconds)
             else if (n === "tray" && trayRepeater.count > 0) trayRepeater.itemAt(0).secondary(Qt.RightButton)   // the first tray icon's menu
             else if (n === "notifications") win.toggleDropdown("notifications", bellButton, notificationsDropdown)
@@ -537,6 +628,12 @@ Window {
     Item {
         id: root
         anchors.fill: parent
+
+        Item {   // takes the keys while the menus are open from the keyboard
+            id: keyHandler
+            focus: win.keyboardMenus
+            Keys.onPressed: e => win.menuKey(e)
+        }
         Kirigami.Theme.colorSet: Kirigami.Theme.Window
         Kirigami.Theme.inherit: false
 
@@ -810,6 +907,7 @@ Window {
         Connections {
             target: Devices
             function onDeviceAdded(label) {
+                if (!win.primary) return
                 if (win.item("devices") && win.openKey === "") Qt.callLater(() => win.openDropdown("devices", devicesButton, devicesDropdown))
             }
             function onError(message) { devicesPanel.message = message }
@@ -950,6 +1048,7 @@ Window {
                 onYChanged: Qt.callLater(win.updateRegions)
 
                 function show(m) {
+                    if (!win.primary) return
                     if (win.openKey === m) return   // its own dropdown is open and shows it
                     // under its icon
                     const anchor = m === "volume" ? volumeButton : brightnessButton
@@ -993,6 +1092,7 @@ Window {
                 items: level.items
                 showIcons: level.showIcons
                 highlighted: level.highlighted
+                keyIndex: level.key !== undefined ? level.key : -1
                 maxHeight: win.height - win.barH - 12
                 // stay on screen: shift left at the right edge; a submenu flips to the left side
                 x: {

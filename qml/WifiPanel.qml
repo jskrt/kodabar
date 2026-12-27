@@ -145,10 +145,9 @@ ColumnLayout {
                 x: 8
                 width: parent.width - 16
                 spacing: 6
-                PC3.TextField {
+                Kirigami.PasswordField {   // (with a button to show what you've typed)
                     id: password
                     Layout.fillWidth: true
-                    echoMode: TextInput.Password
                     placeholderText: "Password"
                     onVisibleChanged: if (visible) { text = ""; forceActiveFocus() }
                     onAccepted: join.clicked()

@@ -92,6 +92,13 @@ Bar::Bar(QObject *parent, bool isBar)
     KGlobalAccel::self()->setDefaultShortcut(menuAction, {QKeySequence(Qt::ALT | Qt::Key_F1)});
     KGlobalAccel::self()->setShortcut(menuAction, {QKeySequence(Qt::ALT | Qt::Key_F1)});
 
+    // Ctrl+F2 (as on a Mac) opens the app's menus for the keyboard: arrows to move, Enter to choose
+    auto *keysAction = new QAction(QStringLiteral("Open the app menus with the keyboard"), this);
+    keysAction->setObjectName(QStringLiteral("app-menus"));
+    connect(keysAction, &QAction::triggered, this, [this] { Q_EMIT menuRequested(QStringLiteral("keyboard")); });
+    KGlobalAccel::self()->setDefaultShortcut(keysAction, {QKeySequence(Qt::CTRL | Qt::Key_F2)});
+    KGlobalAccel::self()->setShortcut(keysAction, {QKeySequence(Qt::CTRL | Qt::Key_F2)});
+
     // follow the dock's glass setting live
     readGlassOpacity();
     const QString path = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/searchdockrc");
@@ -126,15 +133,20 @@ void Bar::readGlassOpacity()
     }
 }
 
-QScreen *Bar::targetScreen() const
+QList<QScreen *> Bar::wantedScreens() const
 {
-    const QString name = setting(QStringLiteral("General/screen"), QString()).toString();
-    for (QScreen *s : QGuiApplication::screens()) {
-        if (!name.isEmpty() && s->name() == name) {
-            return s;
+    const QString choice = setting(QStringLiteral("General/screen"), QString()).toString();
+    if (choice.isEmpty()) {
+        return QGuiApplication::screens();   // all of them
+    }
+    if (choice != QLatin1String("primary")) {
+        for (QScreen *s : QGuiApplication::screens()) {
+            if (s->name() == choice) {
+                return {s};
+            }
         }
     }
-    return QGuiApplication::primaryScreen();
+    return {QGuiApplication::primaryScreen()};
 }
 
 QStringList Bar::screenNames() const
@@ -146,10 +158,68 @@ QStringList Bar::screenNames() const
     return names;
 }
 
-void Bar::setupWindow(QQuickWindow *window)
+void Bar::setWindowFactory(std::function<QQuickWindow *(QScreen *)> factory)
 {
-    m_window = window;
-    QScreen *screen = targetScreen();
+    m_factory = std::move(factory);
+    m_sync = new QTimer(this);
+    m_sync->setSingleShot(true);
+    m_sync->setInterval(300);   // (monitors come and go in bursts)
+    connect(m_sync, &QTimer::timeout, this, &Bar::syncWindows);
+    auto later = [this] {
+        Q_EMIT screensChanged();
+        m_sync->start();
+    };
+    connect(qGuiApp, &QGuiApplication::screenAdded, this, later);
+    connect(qGuiApp, &QGuiApplication::screenRemoved, this, later);
+    connect(qGuiApp, &QGuiApplication::primaryScreenChanged, this, later);
+    syncWindows();
+}
+
+void Bar::syncWindows()
+{
+    if (!m_factory) {
+        return;
+    }
+    const QList<QScreen *> wanted = wantedScreens();
+    // gone, or not wanted any more
+    for (auto it = m_windows.begin(); it != m_windows.end();) {
+        if (!wanted.contains(it.key()) || !QGuiApplication::screens().contains(it.key())) {
+            it.value()->hide();
+            it.value()->deleteLater();
+            it = m_windows.erase(it);
+        } else {
+            ++it;
+        }
+    }
+    // new
+    for (QScreen *screen : wanted) {
+        if (m_windows.contains(screen)) {
+            continue;
+        }
+        QQuickWindow *window = m_factory(screen);
+        if (!window) {
+            continue;
+        }
+        setupWindow(window, screen);   // before it's shown: layer-shell roles can't change afterwards
+        window->show();
+        m_windows.insert(screen, window);
+    }
+    // the one on the primary screen takes the shortcuts and the volume / brightness keys
+    QScreen *primary = QGuiApplication::primaryScreen();
+    bool anyPrimary = false;
+    for (auto it = m_windows.cbegin(); it != m_windows.cend(); ++it) {
+        anyPrimary = anyPrimary || it.key() == primary;
+    }
+    bool first = true;
+    for (auto it = m_windows.cbegin(); it != m_windows.cend(); ++it) {
+        const bool isPrimary = anyPrimary ? it.key() == primary : first;
+        it.value()->setProperty("primary", isPrimary);
+        first = false;
+    }
+}
+
+void Bar::setupWindow(QQuickWindow *window, QScreen *screen)
+{
     window->setScreen(screen);
     // The surface covers the screen (menus open inside it); only the bar's strip is reserved,
     // and only the glass takes clicks.
@@ -163,32 +233,11 @@ void Bar::setupWindow(QQuickWindow *window)
                                                     | LayerShellQt::Window::AnchorRight));
     layer->setExclusiveZone(height());
     layer->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityNone);
+    // this output, always (not wherever the compositor would put a new surface)
+    layer->setWantsToBeOnActiveScreen(false);
+    layer->setScreen(screen);
     window->setColor(Qt::transparent);
-
-    // monitors coming and going (or a new primary): stay on the chosen one, or the primary
-    auto follow = [this] {
-        Q_EMIT screensChanged();
-        QTimer::singleShot(300, this, &Bar::placeWindow);
-    };
-    connect(qGuiApp, &QGuiApplication::screenAdded, this, follow);
-    connect(qGuiApp, &QGuiApplication::screenRemoved, this, follow);
-    connect(qGuiApp, &QGuiApplication::primaryScreenChanged, this, follow);
-}
-
-void Bar::placeWindow()
-{
-    if (!m_window) {
-        return;
-    }
-    QScreen *target = targetScreen();
-    if (!target || m_window->screen() == target) {
-        return;
-    }
-    // a layer surface is bound to its output: re-create it there
-    m_window->hide();
-    m_window->setScreen(target);
-    m_window->resize(target->size());
-    m_window->show();
+    connect(screen, &QScreen::geometryChanged, window, [window, screen] { window->resize(screen->size()); });
 }
 
 // For screenshots: KODABAR_DEMO_NAME / KODABAR_DEMO_FACE stand in for your name and photo
@@ -468,7 +517,7 @@ void Bar::watchSettings()
         KSharedConfig::openConfig(QStringLiteral("kodabarrc"))->reparseConfiguration();
         ++m_revision;
         Q_EMIT settingsChanged();
-        placeWindow();   // (the screen may have changed)
+        syncWindows();   // (which screens may have changed)
     });
     connect(watcher, &QFileSystemWatcher::fileChanged, debounce, qOverload<>(&QTimer::start));
     connect(watcher, &QFileSystemWatcher::directoryChanged, debounce, qOverload<>(&QTimer::start));

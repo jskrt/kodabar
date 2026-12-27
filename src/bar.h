@@ -6,13 +6,16 @@
 #pragma once
 
 #include <QColor>
+#include <QHash>
 #include <QObject>
+#include <functional>
 #include <QStringList>
 #include <QVariantList>
 
 class QQuickWindow;
 class QFileSystemWatcher;
 class QScreen;
+class QTimer;
 
 class Bar : public QObject
 {
@@ -38,7 +41,8 @@ public:
     // `isBar`: false in the settings window's own process (no shortcut, no window to place)
     explicit Bar(QObject *parent = nullptr, bool isBar = true);
 
-    void setupWindow(QQuickWindow *window);
+    // Makes a bar window for a screen (the QML); kodabar keeps one per screen it shows on
+    void setWindowFactory(std::function<QQuickWindow *(QScreen *)> factory);
 
     int height() const { return 30; }
     QString userName() const;
@@ -50,8 +54,9 @@ public:
     bool startAtLogin() const;
     void setStartAtLogin(bool on);
     QStringList screenNames() const;
-    // puts the bar on the screen chosen in the settings (now present), else the primary one
-    Q_INVOKABLE void placeWindow();
+    // A bar on each screen it should be on (General/screen: "" = all, "primary", or an output
+    // name, falling back to the primary when that one isn't connected), made or removed to match
+    Q_INVOKABLE void syncWindows();
 
     // A setting, "Group/key" (e.g. "Items/weather", "Clock/showDate"), or `fallback`
     Q_INVOKABLE QVariant setting(const QString &key, const QVariant &fallback) const;
@@ -100,10 +105,14 @@ Q_SIGNALS:
 private:
     void readGlassOpacity();
     qreal m_glassOpacity = 0.7;
-    QQuickWindow *m_window = nullptr;
+    void setupWindow(QQuickWindow *window, QScreen *screen);
+    QList<QScreen *> wantedScreens() const;
+    std::function<QQuickWindow *(QScreen *)> m_factory;
+    QHash<QScreen *, QQuickWindow *> m_windows;
+    QTimer *m_sync = nullptr;
     bool m_isBar = true;
     QByteArray m_lastSettings;
     void watchSettings();
-    QScreen *targetScreen() const;
+
     int m_revision = 0;
 };

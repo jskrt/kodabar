@@ -193,14 +193,13 @@ Kirigami.ApplicationWindow {
         FormCard.FormHeader { title: "General" }
         FormCard.FormCard {
             FormCard.FormComboBoxDelegate {
-                text: "Screen"
-                description: "The bar goes back to the primary screen when the chosen one isn't connected."
+                text: "Screens"
+                description: "A chosen screen that isn't connected falls back to the primary one."
+                // "" = all screens, "primary", or an output name
                 readonly property string chosen: settingsWin.setting("General/screen", "")
-                model: ["Primary screen"].concat(Bar.screenNames)
-                currentIndex: chosen === "" ? 0 : Math.max(0, Bar.screenNames.indexOf(chosen) + 1)
-                onActivated: index => {
-                    Bar.setSetting("General/screen", index === 0 ? "" : Bar.screenNames[index - 1])   // (the bar moves when it sees this)
-                }
+                model: ["All screens", "Primary screen"].concat(Bar.screenNames)
+                currentIndex: chosen === "" ? 0 : chosen === "primary" ? 1 : Math.max(1, Bar.screenNames.indexOf(chosen) + 2)
+                onActivated: index => Bar.setSetting("General/screen", index === 0 ? "" : index === 1 ? "primary" : Bar.screenNames[index - 2])   // (the bar follows when it sees this)
             }
             FormCard.FormDelegateSeparator {}
             FormCard.FormSwitchDelegate {

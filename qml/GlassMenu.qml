@@ -14,6 +14,9 @@ Item {
     property var items: []
     property bool showIcons: false
     property int highlighted: -1        // the entry whose submenu is open
+    property int keyIndex: -1           // the entry the keyboard is on
+    // where entry `i` is, from the menu's top (for opening its submenu from the keyboard)
+    function entryY(i) { const it = entriesRepeater.itemAt(i); return it ? it.y + pad : pad }
     property real maxHeight: 600
 
     signal triggered(int index)                     // a plain entry was clicked
@@ -49,6 +52,7 @@ Item {
             width: parent.width
 
             Repeater {
+                id: entriesRepeater
                 model: menu.items
                 delegate: Item {
                     id: entry
@@ -76,9 +80,9 @@ Item {
                         anchors.fill: parent
                         radius: 5
                         color: Kirigami.Theme.highlightColor
-                        opacity: entry.enabled_ && (mouse.containsMouse || menu.highlighted === entry.index) ? 0.9 : 0
+                        opacity: entry.enabled_ && (mouse.containsMouse || menu.highlighted === entry.index || menu.keyIndex === entry.index) ? 0.9 : 0
                     }
-                    readonly property color textColor: entry.enabled_ && (mouse.containsMouse || menu.highlighted === entry.index)
+                    readonly property color textColor: entry.enabled_ && (mouse.containsMouse || menu.highlighted === entry.index || menu.keyIndex === entry.index)
                                                        ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
 
                     Text {           // check mark / radio dot
