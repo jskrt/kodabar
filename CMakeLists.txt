@@ -18,7 +18,7 @@ find_package(Plasma REQUIRED)
 find_package(PlasmaQuick REQUIRED)
 find_package(LayerShellQt REQUIRED)
 
-qt_add_executable(kodabar src/main.cpp src/bar.cpp src/bar.h src/appmenu.cpp src/appmenu.h src/brightness.cpp src/brightness.h src/bluetooth.cpp src/bluetooth.h src/battery.cpp src/battery.h src/nightlight.cpp src/nightlight.h src/tray.cpp src/tray.h src/widgets.cpp src/widgets.h)
+qt_add_executable(kodabar src/main.cpp src/bar.cpp src/bar.h src/appmenu.cpp src/appmenu.h src/brightness.cpp src/brightness.h src/bluetooth.cpp src/bluetooth.h src/battery.cpp src/battery.h src/nightlight.cpp src/nightlight.h src/tray.cpp src/tray.h src/devices.cpp src/devices.h src/widgets.cpp src/widgets.h)
 set_source_files_properties(qml/Main.qml PROPERTIES QT_RESOURCE_ALIAS Main.qml)
 set_source_files_properties(qml/GlassMenu.qml PROPERTIES QT_RESOURCE_ALIAS GlassMenu.qml)
 set_source_files_properties(qml/BarButton.qml PROPERTIES QT_RESOURCE_ALIAS BarButton.qml)
@@ -35,11 +35,12 @@ set_source_files_properties(qml/WeatherPanel.qml PROPERTIES QT_RESOURCE_ALIAS We
 set_source_files_properties(qml/ClipboardPanel.qml PROPERTIES QT_RESOURCE_ALIAS ClipboardPanel.qml)
 set_source_files_properties(qml/NotificationsPanel.qml PROPERTIES QT_RESOURCE_ALIAS NotificationsPanel.qml)
 set_source_files_properties(qml/Settings.qml PROPERTIES QT_RESOURCE_ALIAS Settings.qml)
+set_source_files_properties(qml/DevicesPanel.qml PROPERTIES QT_RESOURCE_ALIAS DevicesPanel.qml)
 qt_policy(SET QTP0001 NEW)
 qt_add_qml_module(kodabar
     URI KodaBar
     VERSION 1.0
-    QML_FILES qml/Main.qml qml/GlassMenu.qml qml/BarButton.qml qml/SliderRow.qml qml/Dropdown.qml qml/Calendar.qml qml/DropdownRow.qml qml/Volume.qml qml/BluetoothPanel.qml qml/WifiPanel.qml qml/BatteryPanel.qml qml/BrightnessPanel.qml qml/WeatherPanel.qml qml/ClipboardPanel.qml qml/NotificationsPanel.qml qml/Settings.qml
+    QML_FILES qml/Main.qml qml/GlassMenu.qml qml/BarButton.qml qml/SliderRow.qml qml/Dropdown.qml qml/Calendar.qml qml/DropdownRow.qml qml/Volume.qml qml/BluetoothPanel.qml qml/WifiPanel.qml qml/BatteryPanel.qml qml/BrightnessPanel.qml qml/WeatherPanel.qml qml/ClipboardPanel.qml qml/NotificationsPanel.qml qml/Settings.qml qml/DevicesPanel.qml
     NO_IMPORT_SCAN
 )
 target_compile_definitions(kodabar PRIVATE KODABAR_VERSION="${PROJECT_VERSION}")

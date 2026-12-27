@@ -289,7 +289,7 @@ Window {
     property string openKey: ""             // which bar button owns the open menu
     property int highlightedTop: -1
     readonly property bool menuOpen: levels.length > 0 || dropdownKeys.indexOf(openKey) >= 0
-    readonly property var dropdownKeys: ["clock", "volume", "bluetooth", "wifi", "battery", "brightness", "weather", "clipboard", "notifications"]   // the bar's own dropdowns (not item menus)
+    readonly property var dropdownKeys: ["clock", "volume", "bluetooth", "wifi", "battery", "brightness", "weather", "clipboard", "notifications", "devices"]   // the bar's own dropdowns (not item menus)
 
     // where the open menus' entries come from: the app's menus (AppMenu) or a tray icon's (TrayMenu)
     property var menuSource: AppMenu
@@ -384,6 +384,7 @@ Window {
             else if (n === "settings") win.openSettings()
             else if (n === "tray" && trayRepeater.count > 0) trayRepeater.itemAt(0).secondary(Qt.RightButton)   // the first tray icon's menu
             else if (n === "notifications") win.toggleDropdown("notifications", bellButton, notificationsDropdown)
+            else if (n === "devices") win.toggleDropdown("devices", devicesButton, devicesDropdown)
             else if (n === "clipboard") win.toggleDropdown("clipboard", clipboardButton, clipboardDropdown)
             else if (n === "weather") win.toggleDropdown("weather", weatherButton, weatherDropdown)
             else if (n.startsWith("weather:")) { if (win.openKey !== "weather") win.openDropdown("weather", weatherButton, weatherDropdown); weatherPanel.view = n.slice(8) }   // weather:hourly, :7, :10
@@ -479,7 +480,7 @@ Window {
         // the dropdown's blur follows it as it slides (only the part below the bar)
         if (osd.visible && osd.y + osd.height > 1)
             shapes.push({ x: osd.x, y: win.barH + osd.y, width: osd.width, height: osd.height, radius: 11, clipTop: win.barH })
-        for (const d of [calendarDropdown, volumeDropdown, bluetoothDropdown, wifiDropdown, batteryDropdown, brightnessDropdown, weatherDropdown, clipboardDropdown, notificationsDropdown]) {
+        for (const d of [calendarDropdown, volumeDropdown, bluetoothDropdown, wifiDropdown, batteryDropdown, brightnessDropdown, weatherDropdown, clipboardDropdown, notificationsDropdown, devicesDropdown]) {
             const sh = d.shape(win.barH)
             if (sh) shapes.push(sh)
         }
@@ -606,6 +607,15 @@ Window {
                         onWheel: (delta, vertical) => Tray.scroll(modelData.key, delta, vertical)
                         onSwitchTo: if (modelData.menu) openTrayMenu()
                     }
+                }
+                BarButton {
+                    id: devicesButton
+                    visible: win.item("devices") && Devices.devices.length > 0
+                    icons: ["drive-removable-media-symbolic"]
+                    open: win.openKey === "devices"
+                    menuActive: win.menuOpen
+                    onActivated: win.toggleDropdown("devices", devicesButton, devicesDropdown)
+                    onSwitchTo: win.openDropdown("devices", devicesButton, devicesDropdown)
                 }
                 BarButton {
                     id: clipboardButton
@@ -737,6 +747,27 @@ Window {
                 settings: notificationSettings
                 onSettingsRequested: { win.closeMenus(); Bar.run("systemsettings", ["kcm_notifications"]) }
             }
+        }
+
+        // the devices dropdown (and it opens by itself when something's plugged in)
+        Dropdown {
+            id: devicesDropdown
+            y: win.barH
+            pad: 12
+            open: win.openKey === "devices"
+            onOpenChanged: if (!open) devicesPanel.message = ""
+            onGeometryChanged: Qt.callLater(win.updateRegions)
+            DevicesPanel {
+                id: devicesPanel
+                onDone: win.closeMenus()
+            }
+        }
+        Connections {
+            target: Devices
+            function onDeviceAdded(label) {
+                if (win.item("devices") && win.openKey === "") Qt.callLater(() => win.openDropdown("devices", devicesButton, devicesDropdown))
+            }
+            function onError(message) { devicesPanel.message = message }
         }
 
         // the clipboard dropdown

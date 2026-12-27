@@ -14,6 +14,7 @@
 #include "brightness.h"
 #include "nightlight.h"
 #include "tray.h"
+#include "devices.h"
 #include "widgets.h"
 
 #include <QCommandLineParser>
@@ -94,6 +95,7 @@ int main(int argc, char *argv[])
     Battery battery;
     NightLight nightLight;
     Tray tray;
+    Devices devices;
     AppMenu trayMenu;   // the menus of tray icons (DBusMenu, like the app menus)
     bus.registerObject(QStringLiteral("/KodaBar"), &bar, QDBusConnection::ExportScriptableSlots);
     bus.registerService(kService);
@@ -108,6 +110,7 @@ int main(int argc, char *argv[])
     engine->rootContext()->setContextProperty(QStringLiteral("Battery"), &battery);
     engine->rootContext()->setContextProperty(QStringLiteral("NightLight"), &nightLight);
     engine->rootContext()->setContextProperty(QStringLiteral("Tray"), &tray);
+    engine->rootContext()->setContextProperty(QStringLiteral("Devices"), &devices);
     engine->rootContext()->setContextProperty(QStringLiteral("TrayMenu"), &trayMenu);
     engine->addImageProvider(QStringLiteral("tray"), new TrayImageProvider(&tray));
     engine->rootContext()->setContextProperty(QStringLiteral("Widgets"), &widgets);
