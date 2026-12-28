@@ -597,13 +597,15 @@ Window {
     }
     // ---- regions: blur and clicks for the glass, and everything while a menu is open ----------
     function updateRegions() {
-        if (barHidden) {
+        // (the bar's blur follows it as it slides in or out: set at its final place at once, it
+        // showed as a shade ahead of the glass)
+        if (barHidden && barGlass.y + barGlass.height <= 0) {
             Bar.setRegions(win, [], [Qt.rect(0, 0, win.width, 2)])
             return
         }
         // KWin blurs the whole blur region as one: when it grows (a menu opens) the bar's blur
         // comes out darker. A pixel in the far corner keeps the region's extent the same always.
-        const shapes = [{ x: barGap, y: barGap, width: win.width - 2 * barGap, height: barH, radius: barRadius },
+        const shapes = [{ x: barGap, y: Math.round(barGlass.y), width: win.width - 2 * barGap, height: barH, radius: barRadius, clipTop: 0 },
                         { x: win.width - 1, y: win.height - 1, width: 1, height: 1, radius: 0, noInput: true }]
         for (let k = 0; k < menuRepeater.count; ++k) {
             const m = menuRepeater.itemAt(k)
@@ -659,6 +661,7 @@ Window {
             width: parent.width - 2 * win.barGap
             height: win.barH
             y: win.barHidden ? -height - win.barGap : win.barGap
+            onYChanged: win.updateRegions()
             radius: win.barRadius
             Behavior on y { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
             color: win.glassColor
