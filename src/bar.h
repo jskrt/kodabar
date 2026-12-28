@@ -34,6 +34,9 @@ class Bar : public QObject
     // How long it stays after the pointer leaves, hiding: the dock's (searchdock's HideDelay), so
     // the two behave alike
     Q_PROPERTY(int hideDelay READ hideDelay NOTIFY glassOpacityChanged)
+    // the screen is locked or Plasma's splash is up (logging in): an auto-hiding bar stays shown,
+    // so it's there as the desktop arrives (and flies in with the dock); peekRequested after
+    Q_PROPERTY(bool holdShown READ holdShown NOTIFY holdShownChanged)
     // The glass's color: the color scheme's window background, as the dock uses (the QML here
     // runs in Plasma's engine, where Kirigami's colors come from the Plasma theme instead)
     Q_PROPERTY(QColor glassBase READ glassBase NOTIFY glassOpacityChanged)
@@ -64,6 +67,7 @@ public:
     QString version() const;
     qreal glassOpacity() const { return m_glassOpacity; }
     int hideDelay() const { return m_hideDelay; }
+    bool holdShown() const { return m_locked || m_splash; }
     QColor glassBase() const;
     int revision() const { return m_revision; }
     bool startAtLogin() const;
@@ -110,16 +114,24 @@ public Q_SLOTS:
     Q_SCRIPTABLE void OpenMenu(const QString &name) { Q_EMIT menuRequested(name); }
     Q_SCRIPTABLE void OpenSettings();
 
+private Q_SLOTS:
+    void onScreenLockChanged(bool locked);
+
 Q_SIGNALS:
     void menuRequested(const QString &name);
     void glassOpacityChanged();
     void settingsChanged();
+    void holdShownChanged();
+    void peekRequested(int milliseconds);
     void screensChanged();
     void settingsRequested();
 
 private:
     void readGlassOpacity();
     int m_hideDelay = 500;
+    bool m_locked = false;
+    bool m_splash = false;
+    void watchLockAndSplash();
     qreal m_glassOpacity = 0.7;
     void setupWindow(QQuickWindow *window, QScreen *screen);
     QList<QScreen *> wantedScreens() const;

@@ -63,7 +63,7 @@ Window {
     // Auto-hide (General/autoHide, on by default), like the dock: always out of sight until the
     // pointer touches the top edge, floating over the windows (no space kept for it)
     readonly property bool autoHide: setting("General/autoHide", true)
-    readonly property bool barHidden: (fullScreen || autoHide) && !revealed && !menuOpen
+    readonly property bool barHidden: (fullScreen || autoHide) && !revealed && !menuOpen && !(autoHide && Bar.holdShown)
     onFullScreenChanged: {
         revealed = false
         Bar.setAboveFullScreen(win, fullScreen)
@@ -75,6 +75,17 @@ Window {
         if (!menuOpen && keyboardMenus) { keyboardMenus = false; Bar.setKeyboard(win, false) }   // (menus from the keyboard: give it back)
     }
     Timer { id: revealTest; interval: 3000; onTriggered: barHideTimer.restart() }
+    // (logging in / unlocking: shown for a moment, then it hides as usual)
+    Connections {
+        target: Bar
+        function onPeekRequested(milliseconds) {
+            if (!win.autoHide) return
+            win.revealed = true
+            peekTimer.interval = milliseconds
+            peekTimer.restart()
+        }
+    }
+    Timer { id: peekTimer; onTriggered: if (!barHover.hovered && !win.menuOpen) win.revealed = false }
     Timer {
         id: barHideTimer
         interval: Math.max(100, Bar.hideDelay)     // (the dock's)

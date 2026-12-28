@@ -16,6 +16,7 @@
 #include <QDBusMessage>
 #include <QDBusPendingCall>
 #include <QDBusReply>
+#include <QDBusServiceWatcher>
 #include <QDBusVariant>
 #include <QDir>
 #include <QFile>
@@ -81,6 +82,9 @@ Bar::Bar(QObject *parent, bool isBar)
     , m_isBar(isBar)
 {
     watchSettings();
+    if (m_isBar) {
+        watchLockAndSplash();
+    }
     if (!isBar) {
         return;   // the settings window's process: just the settings
     }
@@ -550,4 +554,37 @@ void Bar::run(const QString &program, const QStringList &args) const
 void Bar::call(const QString &service, const QString &path, const QString &interface, const QString &method) const
 {
     QDBusConnection::sessionBus().asyncCall(QDBusMessage::createMethodCall(service, path, interface, method));
+}
+
+// Logging in (Plasma's splash) and the lock screen: an auto-hiding bar stays shown meanwhile and
+// for a moment after, so it's there as the desktop arrives (as the dock does)
+void Bar::watchLockAndSplash()
+{
+    auto bus = QDBusConnection::sessionBus();
+    const QString splash = QStringLiteral("org.kde.KSplash");
+    auto *watcher = new QDBusServiceWatcher(splash, bus, QDBusServiceWatcher::WatchForRegistration | QDBusServiceWatcher::WatchForUnregistration, this);
+    connect(watcher, &QDBusServiceWatcher::serviceRegistered, this, [this] {
+        m_splash = true;
+        Q_EMIT holdShownChanged();
+    });
+    connect(watcher, &QDBusServiceWatcher::serviceUnregistered, this, [this] {
+        m_splash = false;
+        Q_EMIT holdShownChanged();
+        Q_EMIT peekRequested(2500);
+    });
+    m_splash = bus.interface()->isServiceRegistered(splash);
+    bus.connect(QStringLiteral("org.freedesktop.ScreenSaver"), QStringLiteral("/ScreenSaver"), QStringLiteral("org.freedesktop.ScreenSaver"),
+                QStringLiteral("ActiveChanged"), this, SLOT(onScreenLockChanged(bool)));
+    const QDBusReply<bool> active = bus.call(QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.ScreenSaver"), QStringLiteral("/ScreenSaver"),
+                                                                            QStringLiteral("org.freedesktop.ScreenSaver"), QStringLiteral("GetActive")));
+    m_locked = active.isValid() && active.value();
+}
+
+void Bar::onScreenLockChanged(bool locked)
+{
+    m_locked = locked;
+    Q_EMIT holdShownChanged();
+    if (!locked) {
+        Q_EMIT peekRequested(3000);   // unlocked: there as the desktop arrives, then hides as usual
+    }
 }
