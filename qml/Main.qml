@@ -60,7 +60,10 @@ Window {
     // thin strip along the top edge that brings it back; it leaves again when the pointer does)
     property bool fullScreen: false
     property bool revealed: false
-    readonly property bool barHidden: fullScreen && !revealed && !menuOpen
+    // Auto-hide (General/autoHide, on by default), like the dock: always out of sight until the
+    // pointer touches the top edge, floating over the windows (no space kept for it)
+    readonly property bool autoHide: setting("General/autoHide", true)
+    readonly property bool barHidden: (fullScreen || autoHide) && !revealed && !menuOpen
     onFullScreenChanged: {
         revealed = false
         Bar.setAboveFullScreen(win, fullScreen)
@@ -68,7 +71,7 @@ Window {
     }
     onBarHiddenChanged: Qt.callLater(updateRegions)
     onMenuOpenChanged: {
-        if (!menuOpen && fullScreen) barHideTimer.restart()
+        if (!menuOpen && (fullScreen || autoHide)) barHideTimer.restart()
         if (!menuOpen && keyboardMenus) { keyboardMenus = false; Bar.setKeyboard(win, false) }   // (menus from the keyboard: give it back)
     }
     Timer { id: revealTest; interval: 3000; onTriggered: barHideTimer.restart() }
@@ -661,7 +664,7 @@ Window {
             color: win.glassColor
             HoverHandler {
                 id: barHover
-                onHoveredChanged: if (!hovered && win.fullScreen) barHideTimer.restart()
+                onHoveredChanged: if (!hovered && (win.fullScreen || win.autoHide)) barHideTimer.restart()
             }
             Rectangle {   // a hairline along the bottom edge (a strip), or around it (floating)
                 visible: win.barGap === 0

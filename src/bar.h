@@ -51,7 +51,11 @@ public:
     int gap() const { return setting(QStringLiteral("General/floating"), true).toBool() ? 6 : 0; }
     // what's kept clear at the top of the screen for the bar: the gap, the bar and, floating,
     // the gap again below it (so maximized windows stop just under it)
-    int reserved() const { return height() + 2 * gap(); }
+    int reserved() const
+    {
+        // (auto-hide: none, it floats over the windows)
+        return setting(QStringLiteral("General/autoHide"), true).toBool() ? 0 : height() + 2 * gap();
+    }
     QString userName() const;
     QString userFace() const;
     QString version() const;

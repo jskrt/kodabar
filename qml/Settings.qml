@@ -97,6 +97,12 @@ Kirigami.ApplicationWindow {
                 checked: settingsWin.setting("General/floating", true)
                 onToggled: Bar.setSetting("General/floating", checked)
             }
+            FormCard.FormSwitchDelegate {
+                text: "Hide until the pointer reaches the top"
+                description: "Like the dock: the bar floats over your windows and comes back from the top edge of the screen"
+                checked: settingsWin.setting("General/autoHide", true)
+                onToggled: Bar.setSetting("General/autoHide", checked)
+            }
         }
 
         // ---- the bar's items ----
