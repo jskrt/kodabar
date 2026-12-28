@@ -27,11 +27,21 @@ Item {
     readonly property bool anyToggle: items.some(i => i.toggle === "checkmark" || i.toggle === "radio")
     readonly property bool anySubmenu: items.some(i => i.submenu)
 
-    // as wide as the widest entry
+    // as wide as the widest entry (measured again whenever the entries change, once they're laid
+    // out: entries kept from before don't report their width again, which left shortcuts drawn
+    // over the names)
     property real widest: 0
     width: Math.max(170, widest + 2 * pad)
     height: Math.min(maxHeight, column.implicitHeight + 2 * pad)
-    onItemsChanged: widest = 0
+    function measure() {
+        let w = 0
+        for (let k = 0; k < entriesRepeater.count; ++k) {
+            const r = entriesRepeater.itemAt(k)
+            if (r && r.implicitWidth > w) w = r.implicitWidth
+        }
+        widest = w
+    }
+    onItemsChanged: Qt.callLater(measure)
 
     // the Plasma theme's popup background: the same corners, edge and glass as the tray's popups
     KSvg.FrameSvgItem {

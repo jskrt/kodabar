@@ -10,12 +10,20 @@
 //     checked, submenu }
 #pragma once
 
+#include <QHash>
 #include <QObject>
 #include <QString>
 #include <QVariantList>
 
 class QDBusMessage;
 class QTimer;
+
+// one entry of an app's menu, with what's under it (com.canonical.dbusmenu's layout)
+struct AppMenuNode {
+    int id = 0;
+    QVariantMap props;
+    QList<AppMenuNode> children;
+};
 
 class AppMenu : public QObject
 {
@@ -48,11 +56,16 @@ private Q_SLOTS:
 
 private:
     void refreshTopLevel();
+    // fetches menu `id` and everything under it (in the background), into m_cache
+    void fetch(int id, bool announce);
+    void store(const AppMenuNode &node, bool announce);
     void sendEvent(int id, const QString &event);
     void connectSignals(bool on);
 
     QString m_service;
     QString m_path;
     QVariantList m_topLevel;
+    // every menu's entries, as last fetched: menus open from here at once, never waiting on the app
+    QHash<int, QVariantList> m_cache;
     QTimer *m_refresh = nullptr;
 };

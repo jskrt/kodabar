@@ -16,16 +16,11 @@ namespace
 {
 const auto kIface = QStringLiteral("com.canonical.dbusmenu");
 
-struct Node {
-    int id = 0;
-    QVariantMap props;
-    QList<Node> children;
-};
 
 // One layout entry: (i a{sv} av), the children each wrapped in a variant
-Node readNode(const QDBusArgument &arg)
+AppMenuNode readNode(const QDBusArgument &arg)
 {
-    Node n;
+    AppMenuNode n;
     arg.beginStructure();
     arg >> n.id >> n.props;
     arg.beginArray();
@@ -86,7 +81,7 @@ QString shortcutText(const QVariant &value)
     return QKeySequence::fromString(keys.join(QLatin1Char('+'))).toString(QKeySequence::NativeText);
 }
 
-QVariantMap toItem(const Node &n)
+QVariantMap toItem(const AppMenuNode &n)
 {
     const QVariantMap &p = n.props;
     QString icon = p.value(QStringLiteral("icon-name")).toString();
@@ -108,11 +103,11 @@ QVariantMap toItem(const Node &n)
     };
 }
 
-QVariantList toItems(const QList<Node> &nodes)
+QVariantList toItems(const QList<AppMenuNode> &nodes)
 {
     QVariantList list;
     bool lastWasSeparator = true;   // no separator at the top, and never two in a row
-    for (const Node &n : nodes) {
+    for (const AppMenuNode &n : nodes) {
         QVariantMap item = toItem(n);
         if (!item.value(QStringLiteral("visible")).toBool()) {
             continue;
@@ -137,7 +132,7 @@ QDBusMessage layoutCall(const QString &service, const QString &path, int parent,
     return msg;
 }
 
-bool readLayout(const QDBusMessage &reply, Node &root)
+bool readLayout(const QDBusMessage &reply, AppMenuNode &root)
 {
     if (reply.type() != QDBusMessage::ReplyMessage || reply.arguments().size() < 2) {
         return false;
@@ -179,6 +174,7 @@ void AppMenu::setTarget(const QString &service, const QString &path)
     connectSignals(false);
     m_service = service;
     m_path = path;
+    m_cache.clear();
     connectSignals(true);
     if (m_service.isEmpty() || m_path.isEmpty()) {
         m_topLevel.clear();
@@ -194,27 +190,52 @@ void AppMenu::setTarget(const QString &service, const QString &path)
 
 void AppMenu::refreshTopLevel()
 {
+    fetch(0, true);
+}
+
+// a menu and everything under it, fetched in the background (the whole menu bar for 0)
+void AppMenu::fetch(int id, bool announce)
+{
     if (m_service.isEmpty()) {
         return;
     }
     const QString service = m_service;
     const QString path = m_path;
-    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(layoutCall(service, path, 0, 1), 1000), this);
-    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher, service, path] {
+    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(layoutCall(service, path, id, -1), 1500), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher, service, path, announce] {
         watcher->deleteLater();
         if (service != m_service || path != m_path) {
             return;   // the active window changed meanwhile
         }
-        Node root;
-        if (!readLayout(watcher->reply(), root)) {
-            return;
+        AppMenuNode root;
+        if (readLayout(watcher->reply(), root)) {
+            store(root, announce);
         }
-        const QVariantList items = toItems(root.children);
+    });
+}
+
+// keeps each menu's entries; tells an open menu when its entries changed
+void AppMenu::store(const AppMenuNode &node, bool announce)
+{
+    const QVariantList items = toItems(node.children);
+    if (node.id == 0) {
         if (items != m_topLevel) {
             m_topLevel = items;
             Q_EMIT topLevelChanged();
         }
-    });
+    }
+    if (!node.children.isEmpty() || m_cache.contains(node.id)) {
+        const bool changed = m_cache.value(node.id) != items;
+        m_cache.insert(node.id, items);
+        if (changed && announce && node.id != 0) {
+            Q_EMIT menuChanged(node.id);
+        }
+    }
+    for (const AppMenuNode &child : node.children) {
+        if (!child.children.isEmpty()) {
+            store(child, announce);
+        }
+    }
 }
 
 QVariantList AppMenu::children(int id)
@@ -222,15 +243,19 @@ QVariantList AppMenu::children(int id)
     if (m_service.isEmpty()) {
         return {};
     }
-    auto bus = QDBusConnection::sessionBus();
+    // let the app fill it in (Qt apps do on AboutToShow), then fetch it again in the background:
+    // the menu opens at once from what we have and updates if it changed
     auto about = QDBusMessage::createMethodCall(m_service, m_path, kIface, QStringLiteral("AboutToShow"));
     about << id;
-    bus.call(about, QDBus::Block, 300);   // (the answer only says whether the layout changed; we fetch it anyway)
-    Node node;
-    if (!readLayout(bus.call(layoutCall(m_service, m_path, id, 1), QDBus::Block, 500), node)) {
-        return {};
-    }
-    return toItems(node.children);
+    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(about, 500), this);
+    const QString service = m_service;
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher, id, service] {
+        watcher->deleteLater();
+        if (service == m_service) {
+            fetch(id, true);
+        }
+    });
+    return m_cache.value(id);
 }
 
 void AppMenu::sendEvent(int id, const QString &event)
@@ -263,7 +288,7 @@ void AppMenu::onLayoutUpdated(uint, int parent)
     if (parent == 0) {
         m_refresh->start();
     } else {
-        Q_EMIT menuChanged(parent);
+        fetch(parent, true);   // (an open menu updates when it's in)
     }
 }
 
