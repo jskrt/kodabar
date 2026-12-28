@@ -27,6 +27,7 @@
 #include <QLocale>
 #include <QPalette>
 #include <QProcess>
+#include <QJsonDocument>
 #include <QQuickWindow>
 #include <QRegion>
 #include <QScreen>
@@ -587,4 +588,9 @@ void Bar::onScreenLockChanged(bool locked)
     if (!locked) {
         Q_EMIT peekRequested(3000);   // unlocked: there as the desktop arrives, then hides as usual
     }
+}
+
+void Bar::OpenWindowMenu(const QString &service, const QString &path, const QString &menus, int index)
+{
+    Q_EMIT windowMenuRequested(service, path, QJsonDocument::fromJson(menus.toUtf8()).toVariant().toList(), index);
 }

@@ -112,6 +112,10 @@ public Q_SLOTS:
     // Opens a menu by name: "system", "app" (the app name's menu), "user", "clock", or one of the
     // app's menus by its label ("File", "Edit", …)
     Q_SCRIPTABLE void OpenMenu(const QString &name) { Q_EMIT menuRequested(name); }
+    // A window frame (kodaframe) shows the app's menus in its title bar: open menu `index` of
+    // `menus` (JSON [{id, x, y, w, h}], where each menu's name is, in screen coordinates) under it;
+    // the pointer sliding onto another of those names opens that one instead
+    Q_SCRIPTABLE void OpenWindowMenu(const QString &service, const QString &path, const QString &menus, int index);
     Q_SCRIPTABLE void OpenSettings();
 
 private Q_SLOTS:
@@ -119,6 +123,7 @@ private Q_SLOTS:
 
 Q_SIGNALS:
     void menuRequested(const QString &name);
+    void windowMenuRequested(const QString &service, const QString &path, const QVariantList &menus, int index);
     void glassOpacityChanged();
     void settingsChanged();
     void holdShownChanged();

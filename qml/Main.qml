@@ -63,7 +63,13 @@ Window {
     // Auto-hide (General/autoHide, on by default), like the dock: always out of sight until the
     // pointer touches the top edge, floating over the windows (no space kept for it)
     readonly property bool autoHide: setting("General/autoHide", true)
-    readonly property bool barHidden: (fullScreen || autoHide) && !revealed && !menuOpen && !(autoHide && Bar.holdShown)
+    readonly property bool barHidden: (fullScreen || autoHide) && !revealed && !(menuOpen && !frameMenuOpen) && !(autoHide && Bar.holdShown)
+    // a menu opened from a window's title bar (kodaframe), and where that title bar's menu names are
+    readonly property bool frameMenuOpen: openKey.startsWith("frame:")
+    property var frameMenus: []
+    property var frameTarget: ["", ""]
+    // the app's menus on the bar too (they're in the windows' title bars with kodaframe)
+    readonly property bool menusInBar: setting("General/menusInBar", false)
     onFullScreenChanged: {
         revealed = false
         Bar.setAboveFullScreen(win, fullScreen)
@@ -84,6 +90,31 @@ Window {
             peekTimer.interval = milliseconds
             peekTimer.restart()
         }
+    }
+    Connections {
+        target: Bar
+        function onWindowMenuRequested(service, path, menus, index) {
+            const m = menus[index]
+            if (!m) return
+            const sx = win.screen ? win.screen.virtualX : 0, sy = win.screen ? win.screen.virtualY : 0
+            if (m.x < sx || m.x >= sx + win.width || m.y < sy || m.y >= sy + win.height) return   // another screen's bar
+            if (win.openKey === "frame:" + m.id) { win.closeMenus(); return }   // its name clicked again
+            win.frameTarget = [service, path]
+            win.frameMenus = menus.map(r => ({ id: r.id, x: r.x - sx, y: r.y - sy, w: r.w, h: r.h }))
+            win.openFrameMenu(index)
+        }
+    }
+    function openFrameMenu(index) {
+        const m = frameMenus[index]
+        if (!m || openKey === "frame:" + m.id) return
+        closeMenus()
+        // (that window's menus, whichever app the bar was showing)
+        AppMenu.setTarget(frameTarget[0], frameTarget[1])
+        pendingTarget = null
+        openKey = "frame:" + m.id
+        menuSource = AppMenu
+        levels = [{ items: AppMenu.children(m.id), x: m.x, y: m.y + m.h + 2, dbusId: m.id, showIcons: false, highlighted: -1 }]
+        AppMenu.opened(m.id)
     }
     Timer { id: peekTimer; onTriggered: if (!barHover.hovered && !win.menuOpen) win.revealed = false }
     Timer {
@@ -610,8 +641,8 @@ Window {
     function updateRegions() {
         // (the bar's blur follows it as it slides in or out: set at its final place at once, it
         // showed as a shade ahead of the glass)
-        if (barHidden && barGlass.y + barGlass.height <= 0) {
-            Bar.setRegions(win, [], [Qt.rect(0, 0, win.width, 2)])
+        if (barHidden && !menuOpen && barGlass.y + barGlass.height <= 0) {
+            Bar.setRegions(win, [], [Qt.rect(0, 0, win.width, 1)])
             return
         }
         // KWin blurs the whole blur region as one: when it grows (a menu opens) the bar's blur
@@ -732,7 +763,7 @@ Window {
                 }
                 Repeater {
                     id: topRepeater
-                    model: AppMenu.topLevel
+                    model: win.menusInBar ? AppMenu.topLevel : []
                     BarButton {
                         id: topButton
                         required property var modelData
@@ -1081,13 +1112,34 @@ Window {
             }
         }
 
+        // a window's title bar menu names, while one of them is open: pointing at another opens it
+        Repeater {
+            model: win.frameMenuOpen ? win.frameMenus : []
+            MouseArea {
+                required property var modelData
+                required property int index
+                z: 100
+                x: modelData.x; y: modelData.y; width: modelData.w; height: modelData.h
+                hoverEnabled: true
+                onContainsMouseChanged: if (containsMouse) win.openFrameMenu(index)
+                onClicked: win.closeMenus()
+            }
+        }
+
         // the top edge, while the bar is hidden over a full-screen window: touch it to bring the bar back
         MouseArea {
             visible: win.barHidden
             width: parent.width
-            height: 2
+            height: 1
             hoverEnabled: true
-            onContainsMouseChanged: if (containsMouse) { win.revealed = true; Qt.callLater(win.updateRegions) }
+            // (only the very edge, and only when the pointer stays there a moment: not when passing
+            // by on the way to a window's title bar)
+            onContainsMouseChanged: if (containsMouse) edgeDwell.restart(); else edgeDwell.stop()
+            Timer {
+                id: edgeDwell
+                interval: 150
+                onTriggered: { win.revealed = true; Qt.callLater(win.updateRegions) }
+            }
         }
 
         // Volume / brightness changed by the keys (or another app): a slider drops out of the
