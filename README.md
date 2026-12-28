@@ -19,7 +19,9 @@ into it, all in the same blurred glass as the menus.
   <img src="docs/settings.png" width="32%" alt="Settings">
 </p>
 
-With more than one screen, every screen gets a bar (or choose one in the settings).
+The bar floats: a long rounded pill a little away from the edges of the screen, like the dock
+(or a strip along the top edge: Bar Settings → Appearance). With more than one screen, every
+screen gets a bar (or choose one in the settings).
 
 kodabar is a sibling of [searchdock](https://github.com/jskrt/searchdock): the two share their
 glass, and kodabar follows searchdock's glass setting so the bar and the dock always match.

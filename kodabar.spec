@@ -1,5 +1,5 @@
 Name:           kodabar
-Version:        0.2
+Version:        0.3
 Release:        1%{?dist}
 Summary:        A top bar for KDE Plasma in one pane of glass
 
@@ -90,6 +90,10 @@ appstream-util validate-relax --nonet %{buildroot}%{_kf6_metainfodir}/io.github.
 %{_kf6_metainfodir}/io.github.jskrt.kodabar.metainfo.xml
 
 %changelog
+* Sun Dec 27 2026 Jaskeerat Sethi <9060866+jskrt@users.noreply.github.com> - 0.3-1
+- A floating bar: a long rounded pill a little away from the screen's edges, like the dock
+  (on by default; Bar Settings, Appearance, Floating)
+
 * Sun Dec 27 2026 Jaskeerat Sethi <9060866+jskrt@users.noreply.github.com> - 0.2-1
 - A bar on every screen (or on the one you choose)
 - App menus from the keyboard: Ctrl+F2
