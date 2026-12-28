@@ -31,6 +31,9 @@ class Bar : public QObject
     // How see-through the glass is: the dock's setting (searchdock's GlassOpacity), so the bar,
     // its menus and the dock always look like one piece of glass
     Q_PROPERTY(qreal glassOpacity READ glassOpacity NOTIFY glassOpacityChanged)
+    // How long it stays after the pointer leaves, hiding: the dock's (searchdock's HideDelay), so
+    // the two behave alike
+    Q_PROPERTY(int hideDelay READ hideDelay NOTIFY glassOpacityChanged)
     // The glass's color: the color scheme's window background, as the dock uses (the QML here
     // runs in Plasma's engine, where Kirigami's colors come from the Plasma theme instead)
     Q_PROPERTY(QColor glassBase READ glassBase NOTIFY glassOpacityChanged)
@@ -60,6 +63,7 @@ public:
     QString userFace() const;
     QString version() const;
     qreal glassOpacity() const { return m_glassOpacity; }
+    int hideDelay() const { return m_hideDelay; }
     QColor glassBase() const;
     int revision() const { return m_revision; }
     bool startAtLogin() const;
@@ -115,6 +119,7 @@ Q_SIGNALS:
 
 private:
     void readGlassOpacity();
+    int m_hideDelay = 500;
     qreal m_glassOpacity = 0.7;
     void setupWindow(QQuickWindow *window, QScreen *screen);
     QList<QScreen *> wantedScreens() const;

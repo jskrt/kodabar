@@ -77,7 +77,7 @@ Window {
     Timer { id: revealTest; interval: 3000; onTriggered: barHideTimer.restart() }
     Timer {
         id: barHideTimer
-        interval: 700
+        interval: Math.max(100, Bar.hideDelay)     // (the dock's)
         onTriggered: if (!barHover.hovered && !win.menuOpen) win.revealed = false
     }
     property string appName: ""

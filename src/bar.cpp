@@ -127,8 +127,10 @@ void Bar::readGlassOpacity()
     KSharedConfig::Ptr config = KSharedConfig::openConfig(QStringLiteral("searchdockrc"), KConfig::SimpleConfig);
     config->reparseConfiguration();
     const qreal opacity = qBound(0.3, KConfigGroup(config, QStringLiteral("General")).readEntry("GlassOpacity", 0.7), 1.0);
-    if (!qFuzzyCompare(opacity, m_glassOpacity)) {
+    const int delay = qBound(0, KConfigGroup(config, QStringLiteral("General")).readEntry("HideDelay", 500), 3000);
+    if (!qFuzzyCompare(opacity, m_glassOpacity) || delay != m_hideDelay) {
         m_glassOpacity = opacity;
+        m_hideDelay = delay;
         Q_EMIT glassOpacityChanged();
     }
 }
