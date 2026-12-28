@@ -19,6 +19,8 @@ into it, all in the same blurred glass as the menus.
   <img src="docs/settings.png" width="32%" alt="Settings">
 </p>
 
+With more than one screen, every screen gets a bar (or choose one in the settings).
+
 kodabar is a sibling of [searchdock](https://github.com/jskrt/searchdock): the two share their
 glass, and kodabar follows searchdock's glass setting so the bar and the dock always match.
 
@@ -27,7 +29,7 @@ glass, and kodabar follows searchdock's glass setting so the bar and the dock al
 - **Your photo**: the system menu: About This Computer, System Settings, App Store, Recent Items,
   Force Quit, Sleep / Restart / Shut Down, Lock Screen, Switch User, Log Out. Alt+F1 opens it.
 - **The active app** and its menus, from KDE's global menu. Moving across the bar with a menu open
-  switches menus, like a Mac.
+  switches menus, like a Mac; Ctrl+F2 opens them from the keyboard (arrow keys, Enter, Esc).
 - **Apps' tray icons** (Discord, Spotify, Steam, …): left click activates, right click opens the
   app's menu, as one of kodabar's own.
 - **Disks & Devices**: USB drives and SD cards: open them, or remove them safely. Appears while one
@@ -37,7 +39,8 @@ glass, and kodabar follows searchdock's glass setting so the bar and the dock al
 - **Clipboard**: what you've copied lately, with search and stars.
 - **Weather**: now, hourly, and for 7 or 10 days (from [Open-Meteo](https://open-meteo.com/)).
 - **Bluetooth**: on/off and your paired devices, with their battery.
-- **Wi-Fi**: on/off and nearby networks; a new secured network asks for its password in place.
+- **Wi-Fi**: on/off and nearby networks; a new secured network asks for its password in place
+  (with a button to show what you've typed).
 - **Brightness**: the screen, the keyboard backlight, and Night Light.
 - **Sound**, in two tabs:
   - Output: the overall volume and device, then each app with its own volume and, for players,

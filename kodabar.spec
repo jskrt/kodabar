@@ -1,5 +1,5 @@
 Name:           kodabar
-Version:        0.1
+Version:        0.2
 Release:        1%{?dist}
 Summary:        A top bar for KDE Plasma in one pane of glass
 
@@ -90,5 +90,11 @@ appstream-util validate-relax --nonet %{buildroot}%{_kf6_metainfodir}/io.github.
 %{_kf6_metainfodir}/io.github.jskrt.kodabar.metainfo.xml
 
 %changelog
+* Sun Dec 27 2026 Jaskeerat Sethi <9060866+jskrt@users.noreply.github.com> - 0.2-1
+- A bar on every screen (or on the one you choose)
+- App menus from the keyboard: Ctrl+F2
+- KDE Connect: your phone on the bar (battery, ring, send files or the clipboard, browse)
+- Wi-Fi: show the password you're typing
+
 * Sun Dec 27 2026 Jaskeerat Sethi <9060866+jskrt@users.noreply.github.com> - 0.1-1
 - First release
