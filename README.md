@@ -19,8 +19,8 @@ into it, all in the same blurred glass as the menus.
   <img src="docs/settings.png" width="32%" alt="Settings">
 </p>
 
-The bar floats: a long rounded pill a little away from the edges of the screen, like the dock
-(or a strip along the top edge: Bar Settings → Appearance). With more than one screen, every
+The bar floats: a long rounded pill a little away from the edges of the screen, and hides like
+the dock, coming back when the pointer touches the top edge (both in Bar Settings → Appearance). With more than one screen, every
 screen gets a bar (or choose one in the settings).
 
 kodabar is a sibling of [searchdock](https://github.com/jskrt/searchdock): the two share their

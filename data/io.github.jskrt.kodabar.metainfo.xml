@@ -70,6 +70,11 @@
   </requires>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.4" date="2026-12-28">
+      <description>
+        <p>The bar hides like the dock: out of sight until the pointer touches the top edge of the screen, floating over your windows. App menus open at once (they no longer wait on the app), and shortcuts in menus get their own column.</p>
+      </description>
+    </release>
     <release version="0.3" date="2026-12-27">
       <description>
         <p>A floating bar: a long rounded pill a little away from the edges of the screen, like the dock. It's on by default; Bar Settings, Appearance, Floating turns it back into a strip.</p>

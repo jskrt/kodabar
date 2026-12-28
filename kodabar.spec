@@ -1,5 +1,5 @@
 Name:           kodabar
-Version:        0.3
+Version:        0.4
 Release:        1%{?dist}
 Summary:        A top bar for KDE Plasma in one pane of glass
 
@@ -90,6 +90,12 @@ appstream-util validate-relax --nonet %{buildroot}%{_kf6_metainfodir}/io.github.
 %{_kf6_metainfodir}/io.github.jskrt.kodabar.metainfo.xml
 
 %changelog
+* Mon Dec 28 2026 Jaskeerat Sethi <9060866+jskrt@users.noreply.github.com> - 0.4-1
+- Hides like the dock: out of sight until the pointer touches the top edge, floating over
+  the windows (on by default; Bar Settings, Appearance); stays as long as the dock does
+- Shown while the screen is locked or you're logging in, and a moment after
+- App menus never wait on the app (no more hiccups); menus sized for their shortcuts
+
 * Sun Dec 27 2026 Jaskeerat Sethi <9060866+jskrt@users.noreply.github.com> - 0.3-1
 - A floating bar: a long rounded pill a little away from the screen's edges, like the dock
   (on by default; Bar Settings, Appearance, Floating)
