@@ -231,7 +231,7 @@ void Bar::setupWindow(QQuickWindow *window, QScreen *screen)
     layer->setLayer(LayerShellQt::Window::LayerTop);
     layer->setAnchors(LayerShellQt::Window::Anchors(LayerShellQt::Window::AnchorTop | LayerShellQt::Window::AnchorLeft
                                                     | LayerShellQt::Window::AnchorRight));
-    layer->setExclusiveZone(height());
+    layer->setExclusiveZone(reserved());
     layer->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityNone);
     // this output, always (not wherever the compositor would put a new surface)
     layer->setWantsToBeOnActiveScreen(false);
@@ -518,6 +518,11 @@ void Bar::watchSettings()
         ++m_revision;
         Q_EMIT settingsChanged();
         syncWindows();   // (which screens may have changed)
+        for (QQuickWindow *window : std::as_const(m_windows)) {   // (floating may have changed)
+            if (auto *layer = LayerShellQt::Window::get(window)) {
+                layer->setExclusiveZone(reserved());
+            }
+        }
     });
     connect(watcher, &QFileSystemWatcher::fileChanged, debounce, qOverload<>(&QTimer::start));
     connect(watcher, &QFileSystemWatcher::directoryChanged, debounce, qOverload<>(&QTimer::start));

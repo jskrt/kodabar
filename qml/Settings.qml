@@ -88,6 +88,17 @@ Kirigami.ApplicationWindow {
             }
         }
 
+        // ---- how it sits ----
+        FormCard.FormHeader { title: "Appearance" }
+        FormCard.FormCard {
+            FormCard.FormSwitchDelegate {
+                text: "Floating"
+                description: "A rounded bar a little away from the edges of the screen, like the dock"
+                checked: settingsWin.setting("General/floating", true)
+                onToggled: Bar.setSetting("General/floating", checked)
+            }
+        }
+
         // ---- the bar's items ----
         FormCard.FormHeader { title: "On the bar" }
         FormCard.FormCard {

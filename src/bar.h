@@ -22,6 +22,9 @@ class Bar : public QObject
     Q_OBJECT
     Q_CLASSINFO("D-Bus Interface", "io.github.jskrt.kodabar")
     Q_PROPERTY(int height READ height CONSTANT)                 // the bar's own height (the window is taller, for menus)
+    // Floating (General/floating, on by default): the bar is a long rounded pill `gap` px from the
+    // top and sides of the screen, like the dock; off: a strip along the top edge (gap 0)
+    Q_PROPERTY(int gap READ gap NOTIFY settingsChanged)
     Q_PROPERTY(QString userName READ userName CONSTANT)          // full name, or the login name
     Q_PROPERTY(QString userFace READ userFace CONSTANT)          // file URL of the user's picture, or ""
     Q_PROPERTY(QString version READ version CONSTANT)
@@ -45,6 +48,10 @@ public:
     void setWindowFactory(std::function<QQuickWindow *(QScreen *)> factory);
 
     int height() const { return 30; }
+    int gap() const { return setting(QStringLiteral("General/floating"), true).toBool() ? 6 : 0; }
+    // what's kept clear at the top of the screen for the bar: the gap, the bar and, floating,
+    // the gap again below it (so maximized windows stop just under it)
+    int reserved() const { return height() + 2 * gap(); }
     QString userName() const;
     QString userFace() const;
     QString version() const;

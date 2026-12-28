@@ -31,6 +31,11 @@ Window {
     title: "kodabar"
 
     readonly property int barH: Bar.height
+    // floating: the bar is a long rounded pill, `barGap` from the top and sides (else a strip along
+    // the top); menus and dropdowns hang from its bottom edge, `barBottom`
+    readonly property int barGap: { Bar.revision; return Bar.gap }
+    readonly property int barBottom: barGap + barH
+    readonly property int barRadius: barGap > 0 ? 11 : 0
     // one bar per screen: this one's screen, and whether it's the primary screen's (that one takes
     // the shortcuts, the volume / brightness keys' slider, and the devices popup)
     property string screenName: ""
@@ -413,7 +418,7 @@ Window {
         const p = button.mapToItem(null, 0, 0)
         openKey = key
         menuSource = source || AppMenu
-        levels = [{ items: items, x: p.x, y: barH, dbusId: dbusId, showIcons: !!showIcons, highlighted: -1 }]
+        levels = [{ items: items, x: p.x, y: barBottom, dbusId: dbusId, showIcons: !!showIcons, highlighted: -1 }]
         if (dbusId >= 0) menuSource.opened(dbusId)
     }
     // a dropdown of ours (the calendar, …): under its button, right-aligned with it, on screen
@@ -595,7 +600,7 @@ Window {
         }
         // KWin blurs the whole blur region as one: when it grows (a menu opens) the bar's blur
         // comes out darker. A pixel in the far corner keeps the region's extent the same always.
-        const shapes = [{ x: 0, y: 0, width: win.width, height: barH, radius: 0 },
+        const shapes = [{ x: barGap, y: barGap, width: win.width - 2 * barGap, height: barH, radius: barRadius },
                         { x: win.width - 1, y: win.height - 1, width: 1, height: 1, radius: 0, noInput: true }]
         for (let k = 0; k < menuRepeater.count; ++k) {
             const m = menuRepeater.itemAt(k)
@@ -603,9 +608,9 @@ Window {
         }
         // the dropdown's blur follows it as it slides (only the part below the bar)
         if (osd.visible && osd.y + osd.height > 1)
-            shapes.push({ x: osd.x, y: win.barH + osd.y, width: osd.width, height: osd.height, radius: 11, clipTop: win.barH })
+            shapes.push({ x: osd.x, y: win.barBottom + osd.y, width: osd.width, height: osd.height, radius: 11, clipTop: win.barBottom })
         for (const d of [calendarDropdown, volumeDropdown, bluetoothDropdown, wifiDropdown, batteryDropdown, brightnessDropdown, weatherDropdown, clipboardDropdown, notificationsDropdown, devicesDropdown, phonesDropdown]) {
-            const sh = d.shape(win.barH)
+            const sh = d.shape(win.barBottom)
             if (sh) shapes.push(sh)
         }
         Bar.setRegions(win, shapes, menuOpen ? [Qt.rect(0, 0, win.width, win.height)] : [])
@@ -647,20 +652,31 @@ Window {
 
         Rectangle {
             id: barGlass
-            width: parent.width
+            x: win.barGap
+            width: parent.width - 2 * win.barGap
             height: win.barH
-            y: win.barHidden ? -height : 0
+            y: win.barHidden ? -height - win.barGap : win.barGap
+            radius: win.barRadius
             Behavior on y { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
             color: win.glassColor
             HoverHandler {
                 id: barHover
                 onHoveredChanged: if (!hovered && win.fullScreen) barHideTimer.restart()
             }
-            Rectangle {   // a hairline along the bottom edge
+            Rectangle {   // a hairline along the bottom edge (a strip), or around it (floating)
+                visible: win.barGap === 0
                 anchors.bottom: parent.bottom
                 width: parent.width; height: 1
                 color: Kirigami.Theme.textColor
                 opacity: 0.06
+            }
+            Rectangle {
+                visible: win.barGap > 0
+                anchors.fill: parent
+                radius: parent.radius
+                color: "transparent"
+                border.width: 1
+                border.color: Qt.alpha(Kirigami.Theme.textColor, 0.08)
             }
             // right click on an empty part of the bar: its own little menu
             Item { id: barMenuAnchor; width: 1; height: parent.height }
@@ -869,7 +885,7 @@ Window {
         // the clock's calendar
         Dropdown {
             id: calendarDropdown
-            y: win.barH
+            y: win.barBottom
             open: win.openKey === "clock"
             onOpenChanged: if (open) { calendar.today = clock.now; calendar.reset() }
             onGeometryChanged: Qt.callLater(win.updateRegions)
@@ -889,7 +905,7 @@ Window {
         // the bell's dropdown
         Dropdown {
             id: notificationsDropdown
-            y: win.barH
+            y: win.barBottom
             pad: 12
             open: win.openKey === "notifications"
             onOpenChanged: if (!open) notificationHistory.lastRead = new Date()   // seen: no more dot
@@ -904,7 +920,7 @@ Window {
         // KDE Connect (only if it's installed: the file is loaded, not compiled in as a type)
         Dropdown {
             id: phonesDropdown
-            y: win.barH
+            y: win.barBottom
             pad: 12
             open: win.openKey === "kdeconnect"
             onGeometryChanged: Qt.callLater(win.updateRegions)
@@ -927,7 +943,7 @@ Window {
         // the devices dropdown (and it opens by itself when something's plugged in)
         Dropdown {
             id: devicesDropdown
-            y: win.barH
+            y: win.barBottom
             pad: 12
             open: win.openKey === "devices"
             onOpenChanged: if (!open) devicesPanel.message = ""
@@ -949,7 +965,7 @@ Window {
         // the clipboard dropdown
         Dropdown {
             id: clipboardDropdown
-            y: win.barH
+            y: win.barBottom
             pad: 12
             open: win.openKey === "clipboard"
             onGeometryChanged: Qt.callLater(win.updateRegions)
@@ -965,7 +981,7 @@ Window {
         // the weather dropdown
         Dropdown {
             id: weatherDropdown
-            y: win.barH
+            y: win.barBottom
             pad: 12
             open: win.openKey === "weather"
             onGeometryChanged: Qt.callLater(win.updateRegions)
@@ -980,7 +996,7 @@ Window {
         // the brightness dropdown
         Dropdown {
             id: brightnessDropdown
-            y: win.barH
+            y: win.barBottom
             pad: 12
             open: win.openKey === "brightness"
             onGeometryChanged: Qt.callLater(win.updateRegions)
@@ -993,7 +1009,7 @@ Window {
         // the battery dropdown
         Dropdown {
             id: batteryDropdown
-            y: win.barH
+            y: win.barBottom
             pad: 12
             open: win.openKey === "battery"
             onGeometryChanged: Qt.callLater(win.updateRegions)
@@ -1005,7 +1021,7 @@ Window {
         // the Wi-Fi dropdown
         Dropdown {
             id: wifiDropdown
-            y: win.barH
+            y: win.barBottom
             pad: 12
             open: win.openKey === "wifi"
             onGeometryChanged: Qt.callLater(win.updateRegions)
@@ -1019,7 +1035,7 @@ Window {
         // the Bluetooth dropdown
         Dropdown {
             id: bluetoothDropdown
-            y: win.barH
+            y: win.barBottom
             pad: 12
             open: win.openKey === "bluetooth"
             onGeometryChanged: Qt.callLater(win.updateRegions)
@@ -1032,7 +1048,7 @@ Window {
         // the volume dropdown
         Dropdown {
             id: volumeDropdown
-            y: win.barH
+            y: win.barBottom
             pad: 12
             open: win.openKey === "volume"
             onGeometryChanged: Qt.callLater(win.updateRegions)
@@ -1062,7 +1078,7 @@ Window {
         // the dropdown slides out of the bar's bottom edge and back into it (clipped there)
         Item {
             id: osdClip
-            y: win.barH
+            y: win.barBottom
             width: parent.width
             height: osd.height + 8
             clip: true
@@ -1126,7 +1142,7 @@ Window {
                 showIcons: level.showIcons
                 highlighted: level.highlighted
                 keyIndex: level.key !== undefined ? level.key : -1
-                maxHeight: win.height - win.barH - 12
+                maxHeight: win.height - win.barBottom - 12
                 // stay on screen: shift left at the right edge; a submenu flips to the left side
                 x: {
                     let x = level.x
@@ -1136,7 +1152,7 @@ Window {
                     }
                     return Math.max(4, x)
                 }
-                y: Math.max(win.barH, Math.min(level.y, win.height - height - 4))
+                y: Math.max(win.barBottom, Math.min(level.y, win.height - height - 4))
                 onWidthChanged: Qt.callLater(win.updateRegions)
                 onHeightChanged: Qt.callLater(win.updateRegions)
                 onXChanged: Qt.callLater(win.updateRegions)
