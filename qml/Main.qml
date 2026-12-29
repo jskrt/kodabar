@@ -116,7 +116,7 @@ Window {
         levels = [{ items: AppMenu.children(m.id), x: m.x, y: m.y + m.h + 2, dbusId: m.id, showIcons: false, highlighted: -1 }]
         AppMenu.opened(m.id)
     }
-    property real arrival: 1                 // 0: just starting, 1: landed
+    property real arrival: Bar.waitingToArrive ? 0 : 1     // 0: just starting, 1: landed (no binding after)
     readonly property real arrivalScale: 1 + 0.8 * (1 - arrival)
     function arrive() {
         arrivalAnim.stop()

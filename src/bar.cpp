@@ -582,6 +582,17 @@ void Bar::watchLockAndSplash()
     const QDBusReply<bool> active = bus.call(QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.ScreenSaver"), QStringLiteral("/ScreenSaver"),
                                                                             QStringLiteral("org.freedesktop.ScreenSaver"), QStringLiteral("GetActive")));
     m_locked = active.isValid() && active.value();
+    // Started as you log in (by the session's autostart): fly in once the desktop is there, and
+    // stay out of sight until then
+    QFile cgroup(QStringLiteral("/proc/self/cgroup"));
+    const bool autostarted = cgroup.open(QIODevice::ReadOnly) && cgroup.readAll().contains("autostart");
+    m_waitingToArrive = !m_locked && (m_splash || autostarted);
+    if (autostarted && !m_splash && !m_locked) {
+        QTimer::singleShot(400, this, [this] {
+            Q_EMIT peekRequested(3000);
+            Q_EMIT arriveRequested();
+        });
+    }
 }
 
 void Bar::onScreenLockChanged(bool locked)

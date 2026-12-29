@@ -37,6 +37,8 @@ class Bar : public QObject
     // the screen is locked or Plasma's splash is up (logging in): an auto-hiding bar stays shown,
     // so it's there as the desktop arrives (and flies in with the dock); peekRequested after
     Q_PROPERTY(bool holdShown READ holdShown NOTIFY holdShownChanged)
+    // started as you log in: out of sight until it flies in
+    Q_PROPERTY(bool waitingToArrive READ waitingToArrive CONSTANT)
     // The glass's color: the color scheme's window background, as the dock uses (the QML here
     // runs in Plasma's engine, where Kirigami's colors come from the Plasma theme instead)
     Q_PROPERTY(QColor glassBase READ glassBase NOTIFY glassOpacityChanged)
@@ -68,6 +70,7 @@ public:
     qreal glassOpacity() const { return m_glassOpacity; }
     int hideDelay() const { return m_hideDelay; }
     bool holdShown() const { return m_locked || m_splash; }
+    bool waitingToArrive() const { return m_waitingToArrive; }
     QColor glassBase() const;
     int revision() const { return m_revision; }
     bool startAtLogin() const;
@@ -141,6 +144,7 @@ private:
     int m_hideDelay = 500;
     bool m_locked = false;
     bool m_splash = false;
+    bool m_waitingToArrive = false;
     void watchLockAndSplash();
     qreal m_glassOpacity = 0.7;
     void setupWindow(QQuickWindow *window, QScreen *screen);
