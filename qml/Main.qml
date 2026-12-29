@@ -116,6 +116,19 @@ Window {
         levels = [{ items: AppMenu.children(m.id), x: m.x, y: m.y + m.h + 2, dbusId: m.id, showIcons: false, highlighted: -1 }]
         AppMenu.opened(m.id)
     }
+    property real arrival: 1                 // 0: just starting, 1: landed
+    readonly property real arrivalScale: 1 + 0.8 * (1 - arrival)
+    function arrive() {
+        arrivalAnim.stop()
+        arrival = 0
+        arrivalAnim.restart()
+    }
+    NumberAnimation { id: arrivalAnim; target: win; property: "arrival"; to: 1; duration: 750; easing.type: Easing.OutCubic }
+    onArrivalChanged: updateRegions()
+    Connections {
+        target: Bar
+        function onArriveRequested() { win.arrive() }
+    }
     Timer { id: peekTimer; onTriggered: if (!barHover.hovered && !win.menuOpen) win.revealed = false }
     Timer {
         id: barHideTimer
@@ -647,7 +660,8 @@ Window {
         }
         // KWin blurs the whole blur region as one: when it grows (a menu opens) the bar's blur
         // comes out darker. A pixel in the far corner keeps the region's extent the same always.
-        const shapes = [{ x: barGap, y: Math.round(barGlass.y), width: win.width - 2 * barGap, height: barH, radius: barRadius, clipTop: 0 },
+        const s = arrivalScale, bw = win.width - 2 * barGap
+        const shapes = [{ x: barGap - bw * (s - 1) / 2, y: Math.round(barGlass.y - barH * (s - 1) / 2), width: bw * s, height: barH * s, radius: barRadius * s, clipTop: 0 },
                         { x: win.width - 1, y: win.height - 1, width: 1, height: 1, radius: 0, noInput: true }]
         for (let k = 0; k < menuRepeater.count; ++k) {
             const m = menuRepeater.itemAt(k)
@@ -706,6 +720,15 @@ Window {
             onYChanged: win.updateRegions()
             radius: win.barRadius
             Behavior on y { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+            // (logging in / unlocking: flies in from your side of the screen, big and see-through,
+            // and lands; drawn inside this screen's window, so it stays on this screen)
+            opacity: Math.min(1, win.arrival / 0.3)
+            transform: Scale {
+                origin.x: barGlass.width / 2
+                origin.y: barGlass.height / 2
+                xScale: win.arrivalScale
+                yScale: win.arrivalScale
+            }
             color: win.glassColor
             HoverHandler {
                 id: barHover

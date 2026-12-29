@@ -114,6 +114,8 @@ public Q_SLOTS:
     // Opens a menu by name: "system", "app" (the app name's menu), "user", "clock", or one of the
     // app's menus by its label ("File", "Edit", …)
     Q_SCRIPTABLE void OpenMenu(const QString &name) { Q_EMIT menuRequested(name); }
+    // the bar flies in as at logging in (shown for a moment first, so it can be seen)
+    Q_SCRIPTABLE void Arrive() { Q_EMIT peekRequested(3000); Q_EMIT arriveRequested(); }
     // A window frame (kodaframe) shows the app's menus in its title bar: open menu `index` of
     // `menus` (JSON [{id, x, y, w, h}], where each menu's name is, in screen coordinates) under it;
     // the pointer sliding onto another of those names opens that one instead
@@ -130,6 +132,7 @@ Q_SIGNALS:
     void settingsChanged();
     void holdShownChanged();
     void peekRequested(int milliseconds);
+    void arriveRequested();   // logged in / unlocked: the bar flies in
     void screensChanged();
     void settingsRequested();
 

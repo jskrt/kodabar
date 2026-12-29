@@ -572,6 +572,9 @@ void Bar::watchLockAndSplash()
         m_splash = false;
         Q_EMIT holdShownChanged();
         Q_EMIT peekRequested(2500);
+        if (!m_locked) {
+            Q_EMIT arriveRequested();
+        }
     });
     m_splash = bus.interface()->isServiceRegistered(splash);
     bus.connect(QStringLiteral("org.freedesktop.ScreenSaver"), QStringLiteral("/ScreenSaver"), QStringLiteral("org.freedesktop.ScreenSaver"),
@@ -587,6 +590,9 @@ void Bar::onScreenLockChanged(bool locked)
     Q_EMIT holdShownChanged();
     if (!locked) {
         Q_EMIT peekRequested(3000);   // unlocked: there as the desktop arrives, then hides as usual
+        if (!m_splash) {
+            Q_EMIT arriveRequested();   // (still starting up: when the splash closes)
+        }
     }
 }
 
