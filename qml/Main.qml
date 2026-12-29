@@ -127,9 +127,17 @@ Window {
     onArrivalChanged: updateRegions()
     Connections {
         target: Bar
-        function onArriveRequested() { win.arrive() }
+        // (arriving with the dock, in step: together in, the same 3 s up, then hidden after the
+        // dock's delay; after that each comes and goes on its own)
+        function onArriveRequested() {
+            win.arrive()
+            if (!win.autoHide) return
+            win.revealed = true
+            peekTimer.interval = 3000
+            peekTimer.restart()
+        }
     }
-    Timer { id: peekTimer; onTriggered: if (!barHover.hovered && !win.menuOpen) win.revealed = false }
+    Timer { id: peekTimer; onTriggered: barHideTimer.restart() }   // (after the same delay as the dock)
     Timer {
         id: barHideTimer
         interval: Math.max(100, Bar.hideDelay)     // (the dock's)
@@ -719,7 +727,7 @@ Window {
             y: win.barHidden ? -height - win.barGap : win.barGap
             onYChanged: win.updateRegions()
             radius: win.barRadius
-            Behavior on y { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+            Behavior on y { NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic } }   // (as long as the dock's)
             // (logging in / unlocking: flies in from your side of the screen, big and see-through,
             // and lands; drawn inside this screen's window, so it stays on this screen)
             opacity: Math.min(1, win.arrival / 0.3)
