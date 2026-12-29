@@ -594,3 +594,11 @@ void Bar::OpenWindowMenu(const QString &service, const QString &path, const QStr
 {
     Q_EMIT windowMenuRequested(service, path, QJsonDocument::fromJson(menus.toUtf8()).toVariant().toList(), index);
 }
+
+void Bar::windowAction(const QString &name) const
+{
+    auto call = QDBusMessage::createMethodCall(QStringLiteral("org.kde.kglobalaccel"), QStringLiteral("/component/kwin"),
+                                               QStringLiteral("org.kde.kglobalaccel.Component"), QStringLiteral("invokeShortcut"));
+    call << name;
+    QDBusConnection::sessionBus().asyncCall(call);
+}

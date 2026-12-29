@@ -740,6 +740,51 @@ Window {
                 height: parent.height
                 spacing: 0
 
+                // a full-screen window has no frame: its buttons are here (as on a Mac, where they
+                // come down with the menu bar). Green takes it out of full screen.
+                Row {
+                    id: windowButtons
+                    visible: win.fullScreen
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 8
+                    leftPadding: 6
+                    rightPadding: 10
+                    HoverHandler { id: windowButtonsHover }
+                    Repeater {
+                        model: [
+                            { colour: "#ff5f57", action: "Window Close", glyph: "close" },
+                            { colour: "#febc2e", action: "Window Minimize", glyph: "minimise" },
+                            { colour: "#28c840", action: "Window Fullscreen", glyph: "exit" },
+                        ]
+                        Rectangle {
+                            required property var modelData
+                            width: 13; height: 13; radius: 6.5
+                            color: tap.pressed ? Qt.darker(modelData.colour, 1.25) : modelData.colour
+                            Canvas {
+                                anchors.fill: parent
+                                visible: windowButtonsHover.hovered
+                                property string glyph: parent.modelData.glyph
+                                onVisibleChanged: requestPaint()
+                                onPaint: {
+                                    const c = getContext("2d"), m = width / 2, s = width * 0.24
+                                    c.reset()
+                                    c.strokeStyle = c.fillStyle = "rgba(0,0,0,0.6)"
+                                    c.lineWidth = 1.3; c.lineCap = "round"
+                                    c.beginPath()
+                                    if (glyph === "close") { c.moveTo(m - s, m - s); c.lineTo(m + s, m + s); c.moveTo(m - s, m + s); c.lineTo(m + s, m - s); c.stroke() }
+                                    else if (glyph === "minimise") { c.moveTo(m - s * 1.1, m); c.lineTo(m + s * 1.1, m); c.stroke() }
+                                    else {   // two triangles pointing in: back from full screen
+                                        c.moveTo(m - s * 0.15, m - s * 0.15); c.lineTo(m - s * 0.15, m - s); c.lineTo(m - s, m - s * 0.15); c.closePath()
+                                        c.moveTo(m + s * 0.15, m + s * 0.15); c.lineTo(m + s * 0.15, m + s); c.lineTo(m + s, m + s * 0.15); c.closePath()
+                                        c.fill()
+                                    }
+                                }
+                            }
+                            TapHandler { id: tap; onTapped: Bar.windowAction(parent.modelData.action) }
+                        }
+                    }
+                }
+
                 BarButton {
                     id: systemButton
                     // your photo (or a person icon, if you haven't set one)
@@ -763,7 +808,7 @@ Window {
                 }
                 Repeater {
                     id: topRepeater
-                    model: win.menusInBar ? AppMenu.topLevel : []
+                    model: win.menusInBar || win.fullScreen ? AppMenu.topLevel : []   // (full screen: no title bar to have them)
                     BarButton {
                         id: topButton
                         required property var modelData

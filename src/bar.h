@@ -103,6 +103,8 @@ public:
     Q_INVOKABLE QString findProgram(const QStringList &programs) const;
     // Starts a program, detached
     Q_INVOKABLE void run(const QString &program, const QStringList &args = {}) const;
+    // one of KWin's window actions on the active window ("Window Close", "Window Fullscreen", …)
+    Q_INVOKABLE void windowAction(const QString &name) const;
     // Calls a D-Bus method on the session bus (no arguments, answer ignored)
     Q_INVOKABLE void call(const QString &service, const QString &path, const QString &interface, const QString &method) const;
 
