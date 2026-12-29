@@ -727,7 +727,8 @@ Window {
             y: win.barHidden ? -height - win.barGap : win.barGap
             onYChanged: win.updateRegions()
             radius: win.barRadius
-            Behavior on y { NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic } }   // (as long as the dock's)
+            // (as long as the dock's; not while flying in: the fly-in is the only movement then)
+            Behavior on y { enabled: !arrivalAnim.running; NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic } }
             // (logging in / unlocking: flies in from your side of the screen, big and see-through,
             // and lands; drawn inside this screen's window, so it stays on this screen)
             opacity: Math.min(1, win.arrival / 0.3)
