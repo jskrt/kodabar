@@ -32,6 +32,50 @@
 #include <QQuickWindow>
 #include <QScreen>
 #include <QUrl>
+#include <QMetaEnum>
+#include <QTimer>
+#include <QWindow>
+
+namespace
+{
+// For now (they're being redesigned) Plasma's notification pop-ups don't show: its notifications
+// widget runs here (for the history and the bell), and any pop-up it opens is hidden straight away.
+// Notifications still arrive and stay in the history.
+class HideNotificationPopups : public QObject
+{
+public:
+    using QObject::QObject;
+    bool eventFilter(QObject *object, QEvent *event) override
+    {
+        if (event->type() == QEvent::Show) {
+            auto *window = qobject_cast<QWindow *>(object);
+            if (window && isNotificationPopup(window)) {
+                window->setFlag(Qt::WindowTransparentForInput, true);
+                window->setOpacity(0);
+                QTimer::singleShot(0, window, &QWindow::hide);
+            }
+        }
+        return false;
+    }
+
+private:
+    static bool isNotificationPopup(QWindow *window)
+    {
+        // (Plasma's NotificationPopup, a QML type: its class name starts so)
+        if (QByteArray(window->metaObject()->className()).startsWith("NotificationPopup")) {
+            return true;
+        }
+        const QMetaObject *meta = window->metaObject();
+        const int at = meta->indexOfProperty("type");
+        if (at < 0 || !meta->property(at).isEnumType()) {
+            return false;
+        }
+        const QMetaProperty property = meta->property(at);
+        const char *key = property.enumerator().valueToKey(window->property("type").toInt());
+        return key && (qstrcmp(key, "Notification") == 0 || qstrcmp(key, "CriticalNotification") == 0);
+    }
+};
+}
 
 static const auto kService = QStringLiteral("io.github.jskrt.kodabar");
 
@@ -94,6 +138,7 @@ int main(int argc, char *argv[])
     QCoreApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
     QQuickWindow::setDefaultAlphaBuffer(true);
     QApplication app(argc, argv);
+    app.installEventFilter(new HideNotificationPopups(&app));
     app.setApplicationName(QStringLiteral("kodabar"));
     app.setApplicationVersion(QStringLiteral(KODABAR_VERSION));
     app.setOrganizationDomain(QStringLiteral("jskrt.github.io"));
