@@ -41,7 +41,7 @@ qt_policy(SET QTP0001 NEW)
 qt_add_qml_module(kodabar
     URI KodaBar
     VERSION 1.0
-    QML_FILES qml/Main.qml qml/GlassMenu.qml qml/BarButton.qml qml/SliderRow.qml qml/Dropdown.qml qml/Calendar.qml qml/DropdownRow.qml qml/Volume.qml qml/BluetoothPanel.qml qml/WifiPanel.qml qml/BatteryPanel.qml qml/BrightnessPanel.qml qml/WeatherPanel.qml qml/ClipboardPanel.qml qml/NotificationsPanel.qml qml/Settings.qml qml/DevicesPanel.qml qml/KdeConnect.qml
+    QML_FILES qml/Main.qml qml/GlassMenu.qml qml/BarButton.qml qml/SliderRow.qml qml/Dropdown.qml qml/Calendar.qml qml/DropdownRow.qml qml/Volume.qml qml/BluetoothPanel.qml qml/WifiPanel.qml qml/BatteryPanel.qml qml/BrightnessPanel.qml qml/WeatherPanel.qml qml/ClipboardPanel.qml qml/NotificationsPanel.qml qml/Settings.qml qml/DevicesPanel.qml qml/KdeConnect.qml qml/KodaSpring.qml
     NO_IMPORT_SCAN
 )
 target_compile_definitions(kodabar PRIVATE KODABAR_VERSION="${PROJECT_VERSION}")

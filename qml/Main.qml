@@ -116,14 +116,14 @@ Window {
         levels = [{ items: AppMenu.children(m.id), x: m.x, y: m.y + m.h + 2, dbusId: m.id, showIcons: false, highlighted: -1 }]
         AppMenu.opened(m.id)
     }
-    property real arrival: Bar.waitingToArrive ? 0 : 1     // 0: just starting, 1: landed (no binding after)
+    // 0: just starting, 1: landed; on the "bouncy" spring, as the dock (Koda motion: MOTION.md)
+    KodaSpring { id: arrivalSpring; preset: "bouncy"; to: 1; initial: Bar.waitingToArrive ? 0 : 1 }
+    readonly property real arrival: arrivalSpring.value
     readonly property real arrivalScale: 1 + 0.8 * (1 - arrival)
     function arrive() {
-        arrivalAnim.stop()
-        arrival = 0
-        arrivalAnim.restart()
+        arrivalSpring.snap(0)
+        arrivalSpring.go()
     }
-    NumberAnimation { id: arrivalAnim; target: win; property: "arrival"; to: 1; duration: 750; easing.type: Easing.OutCubic }
     onArrivalChanged: updateRegions()
     Connections {
         target: Bar
@@ -724,11 +724,12 @@ Window {
             x: win.barGap
             width: parent.width - 2 * win.barGap
             height: win.barH
-            y: win.barHidden ? -height - win.barGap : win.barGap
+            // (slides in and out on a spring, as the dock does; not while flying in: that's the
+            // only movement then)
+            KodaSpring { id: barSlide; enabled: !arrivalSpring.moving; to: win.barHidden ? -win.barH - win.barGap : win.barGap }
+            y: barSlide.value
             onYChanged: win.updateRegions()
             radius: win.barRadius
-            // (as long as the dock's; not while flying in: the fly-in is the only movement then)
-            Behavior on y { enabled: !arrivalAnim.running; NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic } }
             // (logging in / unlocking: flies in from your side of the screen, big and see-through,
             // and lands; drawn inside this screen's window, so it stays on this screen)
             opacity: Math.min(1, win.arrival / 0.3)
