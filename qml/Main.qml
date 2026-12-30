@@ -117,7 +117,7 @@ Window {
         AppMenu.opened(m.id)
     }
     // 0: just starting, 1: landed; on the "bouncy" spring, as the dock (Koda motion: MOTION.md)
-    KodaSpring { id: arrivalSpring; preset: "bouncy"; response: 0.65; dampingRatio: 0.8; to: 1; initial: Bar.waitingToArrive ? 0 : 1 }
+    KodaSpring { id: arrivalSpring; preset: "bouncy"; response: 0.6; dampingRatio: 0.92; to: 1; initial: Bar.waitingToArrive ? 0 : 1 }
     readonly property real arrival: arrivalSpring.value
     readonly property real arrivalScale: 1 + 0.8 * (1 - arrival)
     function arrive() {
