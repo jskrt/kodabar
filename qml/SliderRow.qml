@@ -48,8 +48,8 @@ RowLayout {
         Kirigami.Icon {
             anchors.centerIn: parent; width: 16; height: 16
             source: "pan-end-symbolic"; isMask: true; color: Kirigami.Theme.textColor
-            rotation: sr.expandedNow ? 90 : 0
-            Behavior on rotation { NumberAnimation { duration: 120 } }
+            KodaSpring { id: turn; preset: "quick"; to: sr.expandedNow ? 90 : 0 }
+            rotation: turn.value
         }
         MouseArea { id: expMouse; anchors.fill: parent; hoverEnabled: true; onClicked: sr.expandClicked() }
     }

@@ -26,10 +26,11 @@ Item {
     Item {
         id: panel
         x: dd.panelX
-        y: dd.open ? 0 : -height - 1
+        // (Koda motion: drops out of the bar and tucks back on a spring; see MOTION.md)
+        KodaSpring { id: drop; to: dd.open ? 0 : -panel.height - 1; initial: -panel.height - 1 }
+        y: drop.value
         width: inner.implicitWidth + 2 * dd.pad
         height: inner.implicitHeight + 2 * dd.pad
-        Behavior on y { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
         onYChanged: dd.geometryChanged()
         onWidthChanged: dd.geometryChanged()
         onHeightChanged: dd.geometryChanged()

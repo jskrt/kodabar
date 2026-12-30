@@ -32,8 +32,9 @@ Item {
         anchors.bottomMargin: 3
         radius: 6
         color: Kirigami.Theme.textColor
-        opacity: button.open ? 0.16 : (mouse.containsMouse && !button.menuActive ? 0.08 : 0)
-        Behavior on opacity { NumberAnimation { duration: 90 } }
+        // (Koda motion: hover on the quick spring)
+        KodaSpring { id: hoverGlow; preset: "quick"; to: button.open ? 0.16 : (mouse.containsMouse && !button.menuActive ? 0.08 : 0) }
+        opacity: hoverGlow.value
     }
 
     Row {

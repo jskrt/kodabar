@@ -117,7 +117,7 @@ Window {
         AppMenu.opened(m.id)
     }
     // 0: just starting, 1: landed; on the "bouncy" spring, as the dock (Koda motion: MOTION.md)
-    KodaSpring { id: arrivalSpring; preset: "bouncy"; to: 1; initial: Bar.waitingToArrive ? 0 : 1 }
+    KodaSpring { id: arrivalSpring; preset: "bouncy"; response: 0.65; dampingRatio: 0.8; to: 1; initial: Bar.waitingToArrive ? 0 : 1 }
     readonly property real arrival: arrivalSpring.value
     readonly property real arrivalScale: 1 + 0.8 * (1 - arrival)
     function arrive() {
@@ -1236,9 +1236,10 @@ Window {
                 // under its icon (see show())
                 width: 240
                 height: 52
-                y: shown ? 0 : -height - 1   // (inside the clip below the bar: it tucks up into the bar)
+                // (inside the clip below the bar: it tucks up into the bar; on a spring)
+                KodaSpring { id: osdDrop; to: osd.shown ? 0 : -osd.height - 1; initial: -osd.height - 1 }
+                y: osdDrop.value
                 visible: shown || y > -height   // until it has slid all the way into the bar
-                Behavior on y { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
                 clip: false
                 onVisibleChanged: Qt.callLater(win.updateRegions)
                 onYChanged: Qt.callLater(win.updateRegions)
