@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(kodabar VERSION 0.4 LANGUAGES CXX)
+project(kodabar VERSION 0.5 LANGUAGES CXX)
 
 find_package(ECM REQUIRED NO_MODULE)
 set(CMAKE_MODULE_PATH ${ECM_MODULE_PATH})

@@ -70,6 +70,11 @@
   </requires>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.5" date="2026-12-30">
+      <description>
+        <p>Moves on springs: sliding in and out, dropdowns and hover feel light and settle without wobble. The bar flies in with the dock on every screen as you log in or unlock. With kodaframe, apps' menus live in their windows' title bars; over a full-screen window the bar shows the window's buttons and menus.</p>
+      </description>
+    </release>
     <release version="0.4" date="2026-12-28">
       <description>
         <p>The bar hides like the dock: out of sight until the pointer touches the top edge of the screen, floating over your windows. App menus open at once (they no longer wait on the app), and shortcuts in menus get their own column.</p>

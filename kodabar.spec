@@ -1,5 +1,5 @@
 Name:           kodabar
-Version:        0.4
+Version:        0.5
 Release:        1%{?dist}
 Summary:        A top bar for KDE Plasma in one pane of glass
 
@@ -90,6 +90,15 @@ appstream-util validate-relax --nonet %{buildroot}%{_kf6_metainfodir}/io.github.
 %{_kf6_metainfodir}/io.github.jskrt.kodabar.metainfo.xml
 
 %changelog
+* Wed Dec 30 2026 Jaskeerat Sethi <9060866+jskrt@users.noreply.github.com> - 0.5-1
+- Moves on springs (Koda motion): sliding in and out, dropdowns, hover; flies in with the dock,
+  in step, on each screen (drawn in its own window, so it stays on its screen)
+- The app's menus are in the windows' title bars with kodaframe (OpenWindowMenu); over a
+  full-screen window the bar shows its close / minimise / back-from-full-screen buttons and menus
+- The top edge brings the bar back only when the pointer rests there a moment
+- Started at login: out of sight until it flies in; Plasma's notification pop-ups are hidden
+  for now (notifications still arrive and stay in the history)
+
 * Mon Dec 28 2026 Jaskeerat Sethi <9060866+jskrt@users.noreply.github.com> - 0.4-1
 - Hides like the dock: out of sight until the pointer touches the top edge, floating over
   the windows (on by default; Bar Settings, Appearance); stays as long as the dock does
